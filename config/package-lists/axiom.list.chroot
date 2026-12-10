@@ -1,0 +1,72 @@
+# --- Bureau (léger) ---
+xfce4-session
+xfce4-panel
+xfce4-settings
+xfce4-terminal
+xfce4-power-manager
+xfce4-whiskermenu-plugin
+xfce4-pulseaudio-plugin
+xfwm4
+xfdesktop4
+thunar
+thunar-volman
+mousepad
+ristretto
+lightdm
+lightdm-gtk-greeter
+xserver-xorg-core
+xserver-xorg-input-libinput
+gvfs
+udisks2
+upower
+xdg-user-dirs
+xdg-utils
+fonts-noto-core
+adwaita-icon-theme
+
+# --- Applications ---
+firefox-esr
+firefox-esr-l10n-fr
+
+# --- Réseau / Bluetooth / Audio ---
+network-manager
+network-manager-gnome
+bluez
+blueman
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# --- Firmwares & GPU (Gemini Lake / RTL8822CE) ---
+intel-microcode
+firmware-realtek
+firmware-misc-nonfree
+firmware-intel-graphics
+intel-media-va-driver
+mesa-vulkan-drivers
+libgl1-mesa-dri
+vainfo
+
+# --- Optimisation 4 Go RAM / eMMC / batterie ---
+systemd-zram-generator
+earlyoom
+tlp
+thermald
+irqbalance
+
+# --- Installateur ---
+calamares
+calamares-settings-debian
+
+# --- Divers ---
+locales
+console-setup
+
+# --- Thème & accueil ---
+arc-theme
+papirus-icon-theme
+librsvg2-common
+python3-gi
+gir1.2-gtk-3.0
+network-manager-gnome

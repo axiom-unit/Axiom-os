@@ -1,0 +1,8 @@
+#!/bin/sh
+[ -e "$HOME/.config/axiom/wallpaper-set" ] && exit 0
+sleep 4
+WP=/usr/share/axiom/wallpaper.png
+for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$'); do
+  xfconf-query -c xfce4-desktop -p "$p" -s "$WP"
+done
+mkdir -p "$HOME/.config/axiom"; touch "$HOME/.config/axiom/wallpaper-set"

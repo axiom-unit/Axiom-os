@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+import gi, os, subprocess, platform
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GdkPixbuf
+
+FLAG = os.path.expanduser("~/.config/axiom/welcome-done")
+LIVE = os.path.exists("/run/live") or os.path.exists("/lib/live/mount")
+
+def meminfo():
+    d = {}
+    for l in open("/proc/meminfo"):
+        k, v = l.split(":"); d[k] = int(v.split()[0])
+    return d["MemTotal"] // 1024, d["MemAvailable"] // 1024
+
+def run(cmd): subprocess.Popen(cmd)
+
+class Win(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Bienvenue dans Axiom OS")
+        self.set_default_size(520, 560); self.set_position(Gtk.WindowPosition.CENTER)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=28)
+        self.add(box)
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/axiom/logo.svg", 96, 96)
+        box.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+        t = Gtk.Label(); t.set_markup("<span size='xx-large' weight='bold'>Axiom OS</span>")
+        box.pack_start(t, False, False, 0)
+        s = Gtk.Label(label="Léger. Rapide. Optimisé pour votre IdeaPad 1."); box.pack_start(s, False, False, 0)
+        tot, av = meminfo()
+        info = Gtk.Label()
+        info.set_markup(f"<small>Noyau {platform.release()}  •  RAM {tot} Mo ({av} Mo libres)  •  zram actif</small>")
+        box.pack_start(info, False, False, 6)
+
+        def btn(label, cmd):
+            b = Gtk.Button(label=label); b.connect("clicked", lambda _b: run(cmd)); box.pack_start(b, False, False, 0)
+        if LIVE:
+            btn("💾  Installer Axiom OS sur l'eMMC", ["sudo", "-E", "calamares"])
+        btn("🌐  Configurer le Wi-Fi", ["nm-connection-editor"])
+        btn("🦊  Ouvrir Firefox", ["firefox-esr"])
+        btn("🎨  Apparence", ["xfce4-appearance-settings"])
+        btn("🔋  Gestion de l'énergie", ["xfce4-power-manager-settings"])
+
+        self.chk = Gtk.CheckButton(label="Ne plus afficher au démarrage"); self.chk.set_active(not LIVE)
+        box.pack_start(self.chk, False, False, 8)
+        close = Gtk.Button(label="Fermer"); close.connect("clicked", self.on_close); box.pack_start(close, False, False, 0)
+        self.connect("destroy", self.on_close)
+
+    def on_close(self, *_):
+        if self.chk.get_active():
+            os.makedirs(os.path.dirname(FLAG), exist_ok=True); open(FLAG, "w").close()
+        Gtk.main_quit()
+
+if not os.path.exists(FLAG):
+    Win().show_all(); Gtk.main()

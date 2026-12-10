@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bienvenue dans Axiom
+Icon=/usr/share/pixmaps/axiom.svg
+Exec=sh -c "rm -f $HOME/.config/axiom/welcome-done; axiom-welcome"
+Categories=System;
