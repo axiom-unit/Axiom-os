@@ -12,7 +12,9 @@ jobs:
         run: apt-get update && apt-get install -y git ca-certificates sudo
       - uses: actions/checkout@v4
       - name: Build ISO
-        run: ./build.sh
+        run: |
+          chmod +x build.sh config/hooks/live/*.chroot config/includes.chroot/usr/local/bin/*
+          bash ./build.sh
       - name: Publier l'ISO
         uses: actions/upload-artifact@v4
         with:
