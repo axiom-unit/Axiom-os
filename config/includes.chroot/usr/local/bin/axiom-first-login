@@ -1,8 +1,29 @@
 #!/bin/sh
-[ -e "$HOME/.config/axiom/wallpaper-set" ] && exit 0
-sleep 4
+# Applique le fond d'écran Axiom sur l'écran réel, quel que soit son nom
 WP=/usr/share/axiom/wallpaper.png
-for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$'); do
-  xfconf-query -c xfce4-desktop -p "$p" -s "$WP"
+FLAG="$HOME/.config/axiom/wallpaper-set"
+[ -f "$WP" ] || exit 0
+[ -e "$FLAG" ] && exit 0
+sleep 5
+
+set_wp() {
+  xfconf-query -c xfce4-desktop -p "$1/last-image" -n -t string -s "$WP" 2>/dev/null
+  xfconf-query -c xfce4-desktop -p "$1/image-style" -n -t int -s 5 2>/dev/null
+  xfconf-query -c xfce4-desktop -p "$1/color-style" -n -t int -s 0 2>/dev/null
+}
+
+DONE=0
+for m in $(xrandr 2>/dev/null | awk '/ connected/{print $1}') 0; do
+  for ws in 0 1 2 3; do
+    set_wp "/backdrop/screen0/monitor$m/workspace$ws" && DONE=1
+  done
 done
-mkdir -p "$HOME/.config/axiom"; touch "$HOME/.config/axiom/wallpaper-set"
+# Propriétés déjà existantes
+for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$'); do
+  xfconf-query -c xfce4-desktop -p "$p" -s "$WP" 2>/dev/null
+done
+
+xfdesktop --reload 2>/dev/null
+if [ "$DONE" = "1" ]; then
+  mkdir -p "$HOME/.config/axiom"; touch "$FLAG"
+fi
