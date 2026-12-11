@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Axiom welcome
+Exec=/usr/local/bin/axiom-welcome
+X-GNOME-Autostart-enabled=true
