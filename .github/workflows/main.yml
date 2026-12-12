@@ -1,6 +1,13 @@
 name: Build Axiom OS
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publier l'ISO dans une Release GitHub (pour le site)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,9 +22,22 @@ jobs:
         run: |
           chmod +x build.sh config/hooks/live/* config/includes.chroot/usr/local/bin/*
           bash ./build.sh
-      - name: Publier l'ISO
+      - name: Publier l'ISO (artifact)
         uses: actions/upload-artifact@v4
         with:
           name: axiom-os-iso
           path: "*.iso"
           compression-level: 0
+      - name: Empreinte SHA256
+        if: ${{ inputs.release }}
+        run: sha256sum *.iso > SHA256SUMS.txt
+      - name: Publier la Release
+        if: ${{ inputs.release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-${{ github.run_number }}
+          name: Axiom OS 1.0 (build ${{ github.run_number }})
+          body: "ISO Axiom OS. Vérifiez l'empreinte avec SHA256SUMS.txt avant de flasher."
+          files: |
+            *.iso
+            SHA256SUMS.txt
