@@ -103,4 +103,17 @@ Axiom OS est un projet communautaire et expérimental, **testé en priorité sur
 
 Axiom OS repose sur [Debian GNU/Linux](https://www.debian.org/), [live-build](https://wiki.debian.org/DebianLive), [XFCE](https://xfce.org/), [Calamares](https://calamares.io/), [Plymouth](https://www.freedesktop.org/wiki/Software/Plymouth/), [Arc](https://github.com/jnsh/arc-theme) et [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme). Ce projet n'est ni affilié à Debian ni approuvé par le projet Debian. « Debian » est une marque déposée de Software in the Public Interest, Inc.
 
-**Licence** : aucune licence n'est encore définie pour les fichiers propres à Axiom (scripts, thèmes). Ajoutez un fichier `LICENSE` (par exemple MIT ou GPL-3.0) pour préciser les droits de réutilisation.
+---
+
+## Licence
+
+Les fichiers propres à Axiom OS (scripts, réglages, thèmes, fonds d'écran, logo, site) sont distribués sous la **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
+
+- ✅ **Autorisé** : copier ou forker le projet, l'adapter à votre appareil, le modifier pour un usage personnel ou non commercial, à condition de conserver la mention d'auteur.
+- ❌ **Interdit sans autorisation** : tout usage commercial, et le fait de se faire passer pour le créateur ou de distribuer une version modifiée sous le nom et le logo « Axiom OS ».
+
+Les règles d'utilisation du nom et du logo sont détaillées dans [NOTICE.md](NOTICE.md). Les logiciels tiers inclus dans l'ISO (Debian, Firefox, XFCE…) gardent leurs propres licences.
+
+## Contribuer
+
+Les modifications se proposent par **Pull Request** et sont validées par l'auteur avant fusion. En contribuant, vous acceptez que votre travail soit placé sous la même licence.
