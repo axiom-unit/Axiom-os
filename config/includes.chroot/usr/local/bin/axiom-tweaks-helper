@@ -1,0 +1,15 @@
+#!/bin/sh
+# Actions root pour Axiom Tweaks (appelé via pkexec)
+PS=/sys/devices/system/cpu/intel_pstate
+setp() { [ -w $PS/max_perf_pct ] && echo "$1" > $PS/max_perf_pct; [ -w $PS/no_turbo ] && echo "$2" > $PS/no_turbo; exit 0; }
+case "$1" in
+  power-saver)  setp 60 1 ;;
+  balanced)     setp 85 0 ;;
+  performance)  setp 100 0 ;;
+  clean)
+    apt-get clean 2>/dev/null
+    journalctl --vacuum-size=16M >/dev/null 2>&1
+    rm -rf /var/tmp/* 2>/dev/null
+    exit 0 ;;
+  *) exit 2 ;;
+esac

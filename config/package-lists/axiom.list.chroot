@@ -72,3 +72,6 @@ gir1.2-gtk-3.0
 network-manager-gnome
 x11-xserver-utils
 xfconf
+pkexec
+polkitd
+lxpolkit

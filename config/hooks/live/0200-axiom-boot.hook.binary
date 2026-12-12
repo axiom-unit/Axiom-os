@@ -1,0 +1,87 @@
+#!/bin/sh
+# Menu de démarrage Axiom OS (GRUB/UEFI + syslinux/BIOS)
+ROOT=""; BIN=""
+for d in . .. ../..; do [ -d "$d/config/axiom-boot" ] && ROOT="$d" && break; done
+for d in binary . ../binary; do [ -d "$d/boot/grub" ] && BIN="$d" && break; done
+if [ -z "$ROOT" ] || [ -z "$BIN" ]; then echo "axiom-boot: dossiers introuvables, menu standard conservé"; exit 0; fi
+
+KERNEL=$(ls "$BIN/live" | grep '^vmlinuz' | head -1)
+INITRD=$(ls "$BIN/live" | grep '^initrd' | head -1)
+[ -n "$KERNEL" ] && [ -n "$INITRD" ] || { echo "axiom-boot: noyau introuvable"; exit 0; }
+APPEND="boot=live components quiet splash locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris"
+
+# --- Thème + police ---
+mkdir -p "$BIN/boot/grub/axiom-theme" "$BIN/boot/grub/fonts"
+cp "$ROOT"/config/axiom-boot/theme.txt "$ROOT"/config/axiom-boot/background.png "$ROOT"/config/axiom-boot/select_*.png "$BIN/boot/grub/axiom-theme/"
+[ -f "$ROOT/chroot/usr/share/grub/unicode.pf2" ] && cp "$ROOT/chroot/usr/share/grub/unicode.pf2" "$BIN/boot/grub/fonts/"
+
+# --- grub.cfg ---
+cat > "$BIN/boot/grub/grub.cfg" <<'GRUBEOF'
+search --no-floppy --set=root --file /live/@KERNEL@
+set default=0
+set timeout=10
+insmod all_video
+insmod gfxterm
+insmod png
+if loadfont /boot/grub/fonts/unicode.pf2; then true; fi
+set gfxmode=auto
+set gfxpayload=keep
+terminal_output gfxterm
+set color_normal=light-gray/black
+set color_highlight=black/light-cyan
+set theme=/boot/grub/axiom-theme/theme.txt
+export theme
+
+menuentry "Axiom OS  -  Démarrer (recommandé)" {
+    linux /live/@KERNEL@ @APPEND@
+    initrd /live/@INITRD@
+}
+menuentry "Axiom OS  -  Graphismes sûrs (safe graphics)" {
+    linux /live/@KERNEL@ @APPEND@ nomodeset
+    initrd /live/@INITRD@
+}
+menuentry "Axiom OS  -  Mode texte (dépannage)" {
+    linux /live/@KERNEL@ @APPEND@ systemd.unit=multi-user.target
+    initrd /live/@INITRD@
+}
+if [ "$grub_platform" = "efi" ]; then
+menuentry "Réglages du firmware UEFI" {
+    fwsetup
+}
+fi
+menuentry "Redémarrer" {
+    reboot
+}
+menuentry "Éteindre" {
+    halt
+}
+GRUBEOF
+sed -i "s|@KERNEL@|$KERNEL|g; s|@INITRD@|$INITRD|g; s|@APPEND@|$APPEND|g" "$BIN/boot/grub/grub.cfg"
+
+# --- syslinux (BIOS) ---
+if [ -d "$BIN/isolinux" ]; then
+  cp "$ROOT/config/axiom-boot/splash.png" "$BIN/isolinux/splash.png"
+  [ -f "$BIN/isolinux/menu.cfg" ] && sed -i 's/^menu title .*/menu title Axiom OS 1.0/' "$BIN/isolinux/menu.cfg"
+  cat > "$BIN/isolinux/live.cfg" <<LIVEEOF
+label axiom-live
+	menu label ^Axiom OS - Démarrer (recommandé)
+	menu default
+	linux /live/$KERNEL
+	initrd /live/$INITRD
+	append $APPEND
+
+label axiom-safe
+	menu label Axiom OS - Graphismes ^sûrs (safe graphics)
+	linux /live/$KERNEL
+	initrd /live/$INITRD
+	append $APPEND nomodeset
+
+label axiom-text
+	menu label Axiom OS - Mode ^texte (dépannage)
+	linux /live/$KERNEL
+	initrd /live/$INITRD
+	append $APPEND systemd.unit=multi-user.target
+LIVEEOF
+fi
+echo "axiom-boot: menu Axiom installé ($KERNEL)"
+exit 0

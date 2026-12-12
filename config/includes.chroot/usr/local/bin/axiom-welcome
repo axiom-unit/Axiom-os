@@ -39,6 +39,7 @@ class Win(Gtk.Window):
             btn("system-software-install", "Installer Axiom OS sur l'eMMC", ["sudo", "-E", "calamares"])
         btn("network-wireless", "Configurer le Wi-Fi", ["nm-connection-editor"])
         btn("web-browser", "Ouvrir Firefox", ["firefox-esr"])
+        btn("preferences-system", "Axiom Tweaks", ["axiom-tweaks"])
         btn("preferences-desktop-theme", "Apparence", ["xfce4-appearance-settings"])
         btn("battery", "Gestion de l'énergie", ["xfce4-power-manager-settings"])
 

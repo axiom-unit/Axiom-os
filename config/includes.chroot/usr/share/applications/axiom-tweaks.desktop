@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Axiom Tweaks
+Comment=Énergie, affichage et nettoyage
+Icon=preferences-system
+Exec=axiom-tweaks
+Categories=Settings;System;

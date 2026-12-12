@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+import gi, os, glob, shutil, subprocess
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, GdkPixbuf
+
+HELPER = "/usr/local/bin/axiom-tweaks-helper"
+PS = "/sys/devices/system/cpu/intel_pstate/"
+
+def rd(path, default=None):
+    try: return open(path).read().strip()
+    except Exception: return default
+
+def root(action):
+    for cmd in (["pkexec", HELPER, action], ["sudo", "-n", HELPER, action]):
+        try:
+            if subprocess.call(cmd) == 0: return True
+        except FileNotFoundError: pass
+    return False
+
+def xfwm_get():
+    try:
+        return subprocess.check_output(["xfconf-query","-c","xfwm4","-p","/general/use_compositing"],
+                                       stderr=subprocess.DEVNULL, text=True).strip() == "true"
+    except Exception: return True
+
+def xfwm_set(v):
+    subprocess.call(["xfconf-query","-c","xfwm4","-p","/general/use_compositing","-n","-t","bool","-s","true" if v else "false"])
+
+def mem():
+    d = {}
+    for l in open("/proc/meminfo"):
+        k, v = l.split(":"); d[k] = int(v.split()[0]) // 1024
+    return d["MemTotal"] - d["MemAvailable"], d["MemTotal"]
+
+def zram():
+    s = rd("/sys/block/zram0/mm_stat")
+    if not s: return "inactif"
+    f = s.split(); return f"{int(f[0])//1048576} Mo → {int(f[1])//1048576} Mo compressés"
+
+def cpu():
+    fr = [int(x) for x in (rd(p, "0") for p in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq"))]
+    t = rd("/sys/class/thermal/thermal_zone0/temp")
+    return (f"{sum(fr)//max(len(fr),1)//1000} MHz" if fr else "?") + (f"  •  {int(t)//1000} °C" if t else "")
+
+def battery():
+    for b in glob.glob("/sys/class/power_supply/BAT*"):
+        return f"{rd(b+'/capacity','?')} %  ({rd(b+'/status','?')})"
+    return "secteur"
+
+class Win(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Axiom Tweaks")
+        self.set_default_size(460, 600); self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_icon_name("preferences-system")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=22); self.add(box)
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/axiom/logo.svg", 64, 64)
+            box.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+        except Exception: pass
+        t = Gtk.Label(); t.set_markup("<span size='x-large' weight='bold'>Axiom Tweaks</span>"); box.pack_start(t, False, False, 0)
+
+        self.info = Gtk.Label(xalign=0); box.pack_start(self.sect("Système"), False, False, 0)
+        box.pack_start(self.info, False, False, 0)
+
+        box.pack_start(self.sect("Profil d'énergie"), False, False, 0)
+        cur = int(rd(PS+"max_perf_pct", "100")); turbo_off = rd(PS+"no_turbo", "0") == "1"
+        mode = "power-saver" if (cur <= 60 or turbo_off and cur < 85) else ("balanced" if cur < 100 else "performance")
+        self.loading = True; group = None; self.radios = {}
+        for key, label in (("power-saver","Économie (autonomie max, 60 %, sans turbo)"),
+                           ("balanced","Équilibré (85 %)"),
+                           ("performance","Performance (100 % + turbo)")):
+            r = Gtk.RadioButton.new_with_label_from_widget(group, label); group = r
+            r.set_active(key == mode); r.connect("toggled", self.on_power, key)
+            box.pack_start(r, False, False, 0); self.radios[key] = r
+        self.loading = False
+        self.pmsg = Gtk.Label(xalign=0); self.pmsg.set_markup("<small>Valable jusqu'au prochain changement secteur/batterie.</small>")
+        box.pack_start(self.pmsg, False, False, 0)
+
+        box.pack_start(self.sect("Affichage"), False, False, 0)
+        row = Gtk.Box(spacing=10); row.pack_start(Gtk.Label(label="Effets de fenêtres (compositeur)", xalign=0), True, True, 0)
+        self.sw = Gtk.Switch(); self.sw.set_active(xfwm_get()); self.sw.connect("notify::active", self.on_comp)
+        row.pack_start(self.sw, False, False, 0); box.pack_start(row, False, False, 0)
+        hint = Gtk.Label(xalign=0); hint.set_markup("<small>Désactivé = plus fluide sur ce processeur.</small>"); box.pack_start(hint, False, False, 0)
+
+        box.pack_start(self.sect("Maintenance"), False, False, 0)
+        b = Gtk.Button(label="Nettoyer le système (caches, journaux)"); b.connect("clicked", self.on_clean)
+        box.pack_start(b, False, False, 0)
+        self.cmsg = Gtk.Label(xalign=0); box.pack_start(self.cmsg, False, False, 0)
+
+        self.refresh(); GLib.timeout_add_seconds(2, self.refresh)
+
+    def sect(self, txt):
+        l = Gtk.Label(xalign=0); l.set_markup(f"\n<b>{txt}</b>"); return l
+
+    def refresh(self):
+        u, t = mem()
+        self.info.set_markup(f"RAM : {u} / {t} Mo\nzram : {zram()}\nCPU : {cpu()}\nBatterie : {battery()}")
+        return True
+
+    def on_power(self, r, key):
+        if self.loading or not r.get_active(): return
+        ok = root(key); self.pmsg.set_markup("<small>Appliqué.</small>" if ok else "<small>Échec (authentification refusée ?)</small>")
+
+    def on_comp(self, sw, _p): xfwm_set(sw.get_active())
+
+    def on_clean(self, _b):
+        before = shutil.disk_usage("/").free
+        cache = os.path.expanduser("~/.cache")
+        if os.path.isdir(cache):
+            for n in os.listdir(cache):
+                shutil.rmtree(os.path.join(cache, n), ignore_errors=True)
+        ok = root("clean")
+        freed = max(0, shutil.disk_usage("/").free - before) // 1048576
+        self.cmsg.set_markup(f"<small>Terminé : environ {freed} Mo libérés." + ("" if ok else " (partie système ignorée)") + "</small>")
+
+w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()
