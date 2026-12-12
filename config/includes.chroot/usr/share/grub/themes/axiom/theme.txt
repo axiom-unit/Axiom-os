@@ -1,0 +1,49 @@
+desktop-image: "background.png"
+desktop-color: "#0B1020"
+title-text: ""
+
++ label {
+    left = 0
+    top = 29%
+    width = 100%
+    align = "center"
+    text = "A X I O M   O S"
+    color = "#FFFFFF"
+}
++ label {
+    left = 0
+    top = 34%
+    width = 100%
+    align = "center"
+    text = "Léger. Rapide. Optimisé pour votre IdeaPad."
+    color = "#94A3B8"
+}
++ boot_menu {
+    left = 30%
+    top = 42%
+    width = 40%
+    height = 40%
+    item_color = "#CBD5E1"
+    selected_item_color = "#FFFFFF"
+    item_height = 36
+    item_padding = 10
+    item_spacing = 6
+    selected_item_pixmap_style = "select_*.png"
+}
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 86%
+    width = 100%
+    align = "center"
+    text = "Démarrage automatique dans %d s"
+    color = "#94A3B8"
+}
++ label {
+    left = 0
+    top = 92%
+    width = 100%
+    align = "center"
+    text = "Flèches haut/bas : choisir   -   Entrée : valider   -   E : modifier"
+    color = "#64748B"
+}

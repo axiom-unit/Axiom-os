@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axiom OS — léger, rapide, pensé pour votre portable</title>
+<meta name="description" content="Axiom OS : un système Linux basé sur Debian, optimisé pour les petites configurations (4 Go de RAM, eMMC).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%230B1020'/%3E%3Cpath d='M128 48 198 200h-34l-36-80-36 80H58z' fill='%2322D3EE'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f7fb;--fg:#0b1020;--muted:#475569;--card:#fff;--line:#e2e8f0;--a:#0891b2;--b:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--fg:#f1f5f9;--muted:#94a3b8;--card:#131a30;--line:#222b47;--a:#22d3ee;--b:#8b5cf6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header.hero{padding:72px 0 56px;text-align:center;background:radial-gradient(60% 60% at 70% 0,rgba(34,211,238,.18),transparent),radial-gradient(50% 60% at 10% 100%,rgba(139,92,246,.2),transparent)}
+.logo{width:88px;height:88px}
+h1{font-size:clamp(2.2rem,6vw,3.6rem);margin:16px 0 8px;letter-spacing:-.02em}
+.grad{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:1.15rem;max-width:620px;margin:0 auto 28px}
+.btn{display:inline-block;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none;margin:4px}
+.primary{background:linear-gradient(90deg,var(--a),var(--b));color:#fff}
+.ghost{border:1px solid var(--line);color:var(--fg)}
+section{padding:44px 0}
+h2{font-size:1.6rem;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 6px;font-size:1.05rem}
+.card p{margin:0;color:var(--muted);font-size:.95rem}
+.shot{width:100%;border-radius:16px;border:1px solid var(--line);display:block}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px}
+td{padding:10px 14px;border-bottom:1px solid var(--line)}
+td:first-child{color:var(--muted);width:38%}
+ol{padding-left:20px;color:var(--muted)} ol b{color:var(--fg)}
+code{background:var(--card);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:.9em}
+footer{padding:32px 0 56px;color:var(--muted);font-size:.9rem;text-align:center}
+a{color:var(--a)}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<svg class="logo" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><rect width="256" height="256" rx="56" fill="#0B1020"/><path d="M128 48 198 200h-34l-36-80-36 80H58z" fill="url(#g)"/><rect x="88" y="164" width="80" height="16" rx="8" fill="url(#g)"/></svg>
+<h1><span class="grad">Axiom OS</span></h1>
+<p class="lead">Un système Linux léger et rapide, réglé finement pour les petites configurations&nbsp;: 4&nbsp;Go de RAM, stockage eMMC, processeur Celeron.</p>
+<a class="btn primary" href="https://github.com/axiom-unit/Axiom-os/releases/latest">Télécharger l’ISO</a>
+<a class="btn ghost" href="https://github.com/axiom-unit/Axiom-os">Code source</a>
+</div></header>
+
+<main class="wrap">
+<section><img class="shot" src="preview.jpg" alt="Aperçu du fond d’écran Axiom OS"></section>
+
+<section><h2>Pourquoi Axiom&nbsp;?</h2><div class="grid">
+<div class="card"><h3>Pensé pour 4&nbsp;Go</h3><p>zram, EarlyOOM et un bureau XFCE allégé&nbsp;: le système reste fluide avec peu de mémoire.</p></div>
+<div class="card"><h3>eMMC préservé</h3><p>Journal en mémoire, écritures différées et TRIM régulier pour ménager votre stockage.</p></div>
+<div class="card"><h3>Autonomie</h3><p>TLP et thermald préconfigurés, plus un profil d’énergie en un clic.</p></div>
+<div class="card"><h3>Axiom Tweaks</h3><p>Énergie, thème, fonds d’écran, diagnostic matériel et petit magasin d’applications.</p></div>
+<div class="card"><h3>Sûr par défaut</h3><p>Pare-feu actif et mises à jour de sécurité automatiques, sur une base Debian.</p></div>
+<div class="card"><h3>Navigateur préréglé</h3><p>Firefox avec décodage vidéo matériel, uBlock Origin et réglages mémoire.</p></div>
+</div></section>
+
+<section><h2>Optimisé pour</h2><div class="tablewrap"><table>
+<tr><td>Machine de référence</td><td>Lenovo IdeaPad 1 15IGL7</td></tr>
+<tr><td>Processeur</td><td>Intel Celeron N4120 (4 cœurs)</td></tr>
+<tr><td>Graphismes</td><td>Intel UHD 600 (accélération vidéo VA-API)</td></tr>
+<tr><td>Wi-Fi</td><td>Realtek RTL8822CE (pilote rtw88)</td></tr>
+<tr><td>Base</td><td>Debian 13 « Trixie », bureau XFCE</td></tr>
+</table></div></section>
+
+<section><h2>Installer en 4 étapes</h2><ol>
+<li><b>Téléchargez</b> l’ISO depuis la page des Releases et vérifiez son empreinte SHA256.</li>
+<li><b>Créez une clé USB</b> avec Rufus (GPT, UEFI) ou balenaEtcher.</li>
+<li><b>Démarrez</b> dessus (touche <code>F12</code> sur IdeaPad). Désactivez Secure Boot si besoin.</li>
+<li><b>Essayez en mode live</b>, puis cliquez sur « Installer Axiom OS » quand vous êtes prêt.</li>
+</ol></section>
+</main>
+<footer><div class="wrap">Axiom OS est un projet communautaire basé sur Debian GNU/Linux. Sauvegardez vos données avant toute installation.</div></footer>
+</body>
+</html>

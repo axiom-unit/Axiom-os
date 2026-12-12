@@ -10,6 +10,27 @@ echo "axiom" > /etc/hostname
 if [ -d /etc/calamares/branding/axiom ] && [ -f /etc/calamares/settings.conf ]; then
   sed -i 's/^branding:.*/branding: axiom/' /etc/calamares/settings.conf
 fi
+# Écran de démarrage Plymouth
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  plymouth-set-default-theme axiom || true
+  update-initramfs -u || true
+fi
+# GRUB du système installé : nom, thème, splash
+if [ -f /etc/default/grub ]; then
+  sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"/' /etc/default/grub
+  for k in GRUB_DISTRIBUTOR GRUB_THEME GRUB_TIMEOUT GRUB_GFXMODE; do sed -i "/^$k=/d" /etc/default/grub; done
+  cat >> /etc/default/grub <<'GEOF'
+GRUB_DISTRIBUTOR="Axiom OS"
+GRUB_THEME="/usr/share/grub/themes/axiom/theme.txt"
+GRUB_TIMEOUT=3
+GRUB_GFXMODE=auto
+GEOF
+fi
+# Pare-feu actif par défaut (tout le trafic entrant bloqué)
+if [ -f /etc/ufw/ufw.conf ]; then
+  sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+  systemctl enable ufw 2>/dev/null || true
+fi
 # Services inutiles pour cette machine
 for s in ModemManager cups-browsed avahi-daemon; do
   systemctl disable "$s" 2>/dev/null || true

@@ -1,0 +1,25 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisablePocket": true,
+    "DisableFirefoxStudies": true,
+    "DontCheckDefaultBrowser": true,
+    "OverrideFirstRunPage": "https://axiom-unit.github.io/Axiom-os/",
+    "Homepage": { "URL": "https://axiom-unit.github.io/Axiom-os/", "Locked": false, "StartPage": "homepage" },
+    "Preferences": {
+      "media.ffmpeg.vaapi.enabled": { "Value": true, "Status": "default" },
+      "media.hardware-video-decoding.force-enabled": { "Value": true, "Status": "default" },
+      "browser.cache.disk.enable": { "Value": false, "Status": "default" },
+      "browser.cache.memory.capacity": { "Value": 65536, "Status": "default" },
+      "browser.sessionstore.interval": { "Value": 120000, "Status": "default" },
+      "browser.tabs.unloadOnLowMemory": { "Value": true, "Status": "default" },
+      "dom.ipc.processCount": { "Value": 2, "Status": "default" }
+    },
+    "ExtensionSettings": {
+      "uBlock0@raymondhill.net": {
+        "installation_mode": "force_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+      }
+    }
+  }
+}

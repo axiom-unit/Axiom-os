@@ -1,29 +1,41 @@
 #!/bin/sh
-# Applique le fond d'écran Axiom sur l'écran réel, quel que soit son nom
 WP=/usr/share/axiom/wallpaper.png
-FLAG="$HOME/.config/axiom/wallpaper-set"
-[ -f "$WP" ] || exit 0
-[ -e "$FLAG" ] && exit 0
+D="$HOME/.config/axiom"; mkdir -p "$D"
 sleep 5
 
-set_wp() {
-  xfconf-query -c xfce4-desktop -p "$1/last-image" -n -t string -s "$WP" 2>/dev/null
-  xfconf-query -c xfce4-desktop -p "$1/image-style" -n -t int -s 5 2>/dev/null
-  xfconf-query -c xfce4-desktop -p "$1/color-style" -n -t int -s 0 2>/dev/null
-}
-
-DONE=0
-for m in $(xrandr 2>/dev/null | awk '/ connected/{print $1}') 0; do
-  for ws in 0 1 2 3; do
-    set_wp "/backdrop/screen0/monitor$m/workspace$ws" && DONE=1
+# --- Fond d'écran ---
+if [ -f "$WP" ] && [ ! -e "$D/wallpaper-set" ]; then
+  set_wp() {
+    xfconf-query -c xfce4-desktop -p "$1/last-image" -n -t string -s "$WP" 2>/dev/null
+    xfconf-query -c xfce4-desktop -p "$1/image-style" -n -t int -s 5 2>/dev/null
+    xfconf-query -c xfce4-desktop -p "$1/color-style" -n -t int -s 0 2>/dev/null
+  }
+  DONE=0
+  for m in $(xrandr 2>/dev/null | awk '/ connected/{print $1}') 0; do
+    for ws in 0 1 2 3; do set_wp "/backdrop/screen0/monitor$m/workspace$ws" && DONE=1; done
   done
-done
-# Propriétés déjà existantes
-for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$'); do
-  xfconf-query -c xfce4-desktop -p "$p" -s "$WP" 2>/dev/null
-done
-
-xfdesktop --reload 2>/dev/null
-if [ "$DONE" = "1" ]; then
-  mkdir -p "$HOME/.config/axiom"; touch "$FLAG"
+  for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$'); do
+    xfconf-query -c xfce4-desktop -p "$p" -s "$WP" 2>/dev/null
+  done
+  xfdesktop --reload 2>/dev/null
+  [ "$DONE" = "1" ] && touch "$D/wallpaper-set"
 fi
+
+# --- Disposition moderne (avec retour automatique si le panneau ne démarre pas) ---
+LAYOUT=/usr/share/axiom/layouts/modern/xfce4-panel.xml
+X="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
+if [ -f "$LAYOUT" ] && [ ! -e "$D/layout-set" ]; then
+  mkdir -p "$X"
+  xfce4-panel --quit 2>/dev/null; sleep 1; pkill xfconfd 2>/dev/null; sleep 1
+  [ -f "$X/xfce4-panel.xml" ] && cp "$X/xfce4-panel.xml" "$D/panel-backup.xml"
+  cp "$LAYOUT" "$X/xfce4-panel.xml"
+  (xfce4-panel >/dev/null 2>&1 &)
+  sleep 4
+  if ! pgrep -x xfce4-panel >/dev/null; then
+    rm -f "$X/xfce4-panel.xml"
+    [ -f "$D/panel-backup.xml" ] && cp "$D/panel-backup.xml" "$X/xfce4-panel.xml"
+    (xfce4-panel >/dev/null 2>&1 &)
+  fi
+  touch "$D/layout-set"
+fi
+exit 0

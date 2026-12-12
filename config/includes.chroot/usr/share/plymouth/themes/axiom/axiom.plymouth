@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Axiom
+Description=Écran de démarrage Axiom OS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/axiom
+ScriptFile=/usr/share/plymouth/themes/axiom/axiom.script

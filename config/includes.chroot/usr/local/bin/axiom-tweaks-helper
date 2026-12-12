@@ -11,5 +11,11 @@ case "$1" in
     journalctl --vacuum-size=16M >/dev/null 2>&1
     rm -rf /var/tmp/* 2>/dev/null
     exit 0 ;;
+  swappiness)
+    case "$2" in ''|*[!0-9]*) exit 2 ;; esac
+    [ "$2" -le 200 ] || exit 2
+    sysctl -w vm.swappiness="$2" >/dev/null
+    echo "vm.swappiness = $2" > /etc/sysctl.d/99-zz-axiom-user.conf
+    exit 0 ;;
   *) exit 2 ;;
 esac

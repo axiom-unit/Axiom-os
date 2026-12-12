@@ -1,0 +1,6 @@
+#!/bin/sh
+[ -e /run/live ] || [ -e /lib/live/mount ] && exit 0
+sleep 90
+n=$(apt list --upgradable 2>/dev/null | grep -c 'upgradable from')
+[ "$n" -gt 0 ] && notify-send -i software-update-available "Axiom OS" "$n mise(s) à jour disponible(s). Ouvrez Axiom Tweaks > Général > Mettre à jour."
+exit 0
