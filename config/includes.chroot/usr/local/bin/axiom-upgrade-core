@@ -1,0 +1,142 @@
+#!/bin/bash
+# Met à jour un Axiom OS installé depuis le système live (sans réinstaller).
+# Usage : axiom-upgrade-core detect | upgrade /dev/XXX [--packages] [--reset-ui]
+set -u
+T=/mnt/axiom-target
+
+# Fichiers Axiom appliqués sur le système installé (chemins relatifs à /)
+PAYLOAD="
+usr/local/bin/axiom-welcome usr/local/bin/axiom-tweaks usr/local/bin/axiom-tweaks-helper
+usr/local/bin/axiom-first-login usr/local/bin/axiom-update-check
+usr/share/axiom usr/share/backgrounds/axiom usr/share/plymouth/themes/axiom usr/share/grub/themes/axiom
+usr/share/icons/hicolor/scalable/apps/axiom-menu.svg usr/share/icons/hicolor/scalable/apps/axiom-os.svg
+usr/share/applications/axiom-tweaks.desktop usr/share/applications/axiom-welcome.desktop
+etc/sysctl.d/99-axiom.conf etc/systemd/zram-generator.conf etc/systemd/journald.conf.d/axiom.conf
+etc/default/earlyoom etc/default/grub.d/99-axiom.cfg etc/tlp.d/90-axiom.conf
+etc/modprobe.d/axiom-nobeep.conf etc/modprobe.d/axiom-rtw88.conf
+etc/polkit-1/rules.d/49-axiom-admin.rules etc/lightdm/lightdm.conf.d/50-axiom.conf etc/lightdm/lightdm-gtk-greeter.conf
+etc/xdg/autostart/axiom-first-login.desktop etc/xdg/autostart/axiom-welcome.desktop etc/xdg/autostart/axiom-update-check.desktop
+etc/xdg/autostart/axiom-nobeep.desktop etc/xdg/autostart/axiom-polkit.desktop
+etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml etc/xdg/xfce4/panel/whiskermenu-1.rc etc/xdg/xfce4/terminal/terminalrc
+etc/firefox/policies/policies.json etc/apt/apt.conf.d/20auto-upgrades
+"
+
+collect() {  # remplit FILES avec les chemins existants dans la source
+  FILES=()
+  cd "${AXIOM_SRC:-/}" || exit 1
+  for p in $PAYLOAD; do [ -e "$p" ] && FILES+=("$p"); done
+}
+
+is_live() { [ -e /run/live ] || [ -e /lib/live/mount ]; }
+
+cleanup() {
+  rm -f "$T/usr/sbin/policy-rc.d" 2>/dev/null
+  if [ -e "$T/etc/resolv.conf.axiom-bak" ] || [ -L "$T/etc/resolv.conf.axiom-bak" ]; then
+    rm -f "$T/etc/resolv.conf"; mv "$T/etc/resolv.conf.axiom-bak" "$T/etc/resolv.conf"
+  fi
+  mountpoint -q "$T" && umount -R "$T" 2>/dev/null
+}
+
+detect() {
+  while read -r dev fs; do
+    case "$fs" in ext4|xfs|f2fs) ;; *) continue ;; esac
+    m=$(mktemp -d)
+    if mount -o ro "$dev" "$m" 2>/dev/null; then
+      if grep -q '^NAME="Axiom OS"' "$m/usr/lib/os-release" 2>/dev/null; then
+        size=$(lsblk -dnro SIZE "$dev")
+        build=$(cat "$m/usr/share/axiom/build-id" 2>/dev/null || echo "inconnue")
+        echo "$dev|$size|$build"
+      fi
+      umount "$m" 2>/dev/null
+    fi
+    rmdir "$m" 2>/dev/null
+  done < <(lsblk -rpno NAME,FSTYPE | awk 'NF==2')
+}
+
+upgrade() {
+  dev="$1"; shift; PKG=0; UI=0
+  for a in "$@"; do [ "$a" = "--packages" ] && PKG=1; [ "$a" = "--reset-ui" ] && UI=1; done
+  [ -b "$dev" ] || { echo "ERREUR : périphérique invalide"; exit 2; }
+
+  echo "[1/6] Montage du système installé"
+  umount "$dev" 2>/dev/null
+  mkdir -p "$T"; mountpoint -q "$T" && umount -R "$T" 2>/dev/null
+  trap cleanup EXIT
+  mount "$dev" "$T" || { echo "ERREUR : montage impossible"; exit 2; }
+  grep -q '^NAME="Axiom OS"' "$T/usr/lib/os-release" 2>/dev/null || { echo "ERREUR : ce n'est pas un Axiom OS"; exit 2; }
+  esp=$(awk '$2=="/boot/efi"{print $1}' "$T/etc/fstab" 2>/dev/null)
+  case "$esp" in UUID=*) esp=$(blkid -U "${esp#UUID=}") ;; esac
+  [ -n "$esp" ] && [ -b "$esp" ] && mount "$esp" "$T/boot/efi" 2>/dev/null
+  for d in dev dev/pts proc sys run; do mount --bind "/$d" "$T/$d"; done
+  [ -e "$T/etc/resolv.conf" ] || [ -L "$T/etc/resolv.conf" ] && mv "$T/etc/resolv.conf" "$T/etc/resolv.conf.axiom-bak"
+  cp -L /etc/resolv.conf "$T/etc/resolv.conf" 2>/dev/null
+  printf '#!/bin/sh\nexit 101\n' > "$T/usr/sbin/policy-rc.d"; chmod +x "$T/usr/sbin/policy-rc.d"
+
+  echo "[2/6] Sauvegarde des fichiers remplacés"
+  collect
+  mkdir -p "$T/var/backups"
+  bk="$T/var/backups/axiom-upgrade-$(date +%Y%m%d-%H%M).tar.gz"
+  tar -C "$T" -czf "$bk" --ignore-failed-read "${FILES[@]}" 2>/dev/null
+  echo "    Sauvegarde : ${bk#$T}"
+
+  echo "[3/6] Copie des fichiers Axiom (${#FILES[@]} éléments)"
+  cp -a --parents "${FILES[@]}" "$T/" || echo "    Avertissement : copie partielle"
+  chroot "$T" /bin/bash -c 'chmod +x /usr/local/bin/axiom-* 2>/dev/null; true'
+
+  if [ "$PKG" = 1 ]; then
+    echo "[4/6] Nouveaux paquets (connexion internet requise)"
+    live_pk=$(apt-mark showmanual | grep -Ev '^(live-|calamares|libcalamares|squashfs-tools|user-setup|casper|linux-image|linux-headers|grub|shim|efibootmgr|os-prober|rsync)' | sort)
+    tgt_pk=$(chroot "$T" dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package}\n' 2>/dev/null | awk '$1=="ii"{print $2}' | sed 's/:.*//' | sort)
+    new=$(comm -23 <(echo "$live_pk") <(echo "$tgt_pk") | tr '\n' ' ')
+    if [ -n "${new// /}" ]; then
+      echo "    À installer : $new"
+      had_ufw=0; chroot "$T" dpkg -s ufw >/dev/null 2>&1 && had_ufw=1
+      if chroot "$T" env DEBIAN_FRONTEND=noninteractive apt-get update -q && \
+         chroot "$T" env DEBIAN_FRONTEND=noninteractive apt-get install -y -q $new; then
+        [ "$had_ufw" = 0 ] && chroot "$T" /bin/bash -c "[ -f /etc/ufw/ufw.conf ] && sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf; true"
+      else
+        echo "    Avertissement : paquets non installés (pas de connexion ?)"
+      fi
+    else
+      echo "    Rien à installer"
+    fi
+  else
+    echo "[4/6] Nouveaux paquets : ignoré"
+  fi
+
+  echo "[5/6] Démarrage (Plymouth, initramfs, GRUB)"
+  chroot "$T" /bin/bash -c '
+    gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1
+    command -v plymouth-set-default-theme >/dev/null && plymouth-set-default-theme axiom
+    update-initramfs -u -k all 2>&1 | tail -2
+    update-grub 2>&1 | tail -3
+    true'
+
+  echo "[6/6] Réglages utilisateur"
+  if [ "$UI" = 1 ]; then
+    for h in "$T"/home/*; do
+      [ -d "$h" ] || continue
+      rm -f "$h/.config/axiom/layout-set" "$h/.config/axiom/wallpaper-set"
+      for rc in "$h"/.config/xfce4/panel/whiskermenu-*.rc; do
+        [ -f "$rc" ] || continue
+        sed -i '/^command-profile=/d;/^button-icon=/d' "$rc"
+        printf 'button-icon=axiom-menu\ncommand-profile=axiom-tweaks --page advanced\n' >> "$rc"
+      done
+      echo "    Réinitialisé : $(basename "$h")"
+    done
+  else
+    echo "    Réglages personnels conservés"
+  fi
+  sync
+  echo "TERMINÉ : redémarrez en retirant la clé USB."
+}
+
+case "${1:-}" in
+  payload-test) AXIOM_SRC="${AXIOM_SRC:-/}"; collect; cp -a --parents "${FILES[@]}" "$2/"; echo "${#FILES[@]} éléments copiés" ;;
+  detect)  [ "$(id -u)" = 0 ] || exit 1; is_live || exit 3; detect ;;
+  upgrade) [ "$(id -u)" = 0 ] || { echo "ERREUR : droits root requis"; exit 1; }
+           is_live || { echo "ERREUR : disponible uniquement en mode live"; exit 3; }
+           shift; upgrade "$@" ;;
+  *) echo "Usage : $0 detect | upgrade /dev/XXX [--packages] [--reset-ui]"; exit 2 ;;
+esac

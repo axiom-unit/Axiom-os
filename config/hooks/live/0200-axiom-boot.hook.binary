@@ -44,6 +44,10 @@ menuentry "Axiom OS  -  Mode texte (dépannage)" {
     linux /live/@KERNEL@ @APPEND@ systemd.unit=multi-user.target
     initrd /live/@INITRD@
 }
+menuentry "Axiom OS  -  Mettre à jour un système installé" {
+    linux /live/@KERNEL@ @APPEND@ axiom-update
+    initrd /live/@INITRD@
+}
 if [ "$grub_platform" = "efi" ]; then
 menuentry "Réglages du firmware UEFI" {
     fwsetup
@@ -81,6 +85,12 @@ label axiom-text
 	linux /live/$KERNEL
 	initrd /live/$INITRD
 	append $APPEND systemd.unit=multi-user.target
+
+label axiom-update
+	menu label Axiom OS - ^Mettre à jour un système installé
+	linux /live/$KERNEL
+	initrd /live/$INITRD
+	append $APPEND axiom-update
 LIVEEOF
 fi
 echo "axiom-boot: menu Axiom installé ($KERNEL)"

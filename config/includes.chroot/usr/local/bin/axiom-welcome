@@ -37,6 +37,7 @@ class Win(Gtk.Window):
             b.connect("clicked", lambda _b: run(cmd)); box.pack_start(b, False, False, 0)
         if LIVE:
             btn("system-software-install", "Installer Axiom OS sur l'eMMC", ["sudo", "-E", "calamares"])
+            btn("system-software-update", "Mettre à jour un Axiom OS installé", ["axiom-upgrade"])
             btn("drive-harddisk", "Préparer le disque (si « Effacer le disque » manque)", ["axiom-prepare-disk"])
         btn("network-wireless", "Configurer le Wi-Fi", ["nm-connection-editor"])
         btn("web-browser", "Ouvrir Firefox", ["firefox-esr"])
@@ -54,5 +55,5 @@ class Win(Gtk.Window):
             os.makedirs(os.path.dirname(FLAG), exist_ok=True); open(FLAG, "w").close()
         Gtk.main_quit()
 
-if not os.path.exists(FLAG):
+if not os.path.exists(FLAG) and 'axiom-update' not in open('/proc/cmdline').read():
     Win().show_all(); Gtk.main()

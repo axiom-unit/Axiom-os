@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+# Mise à jour d'un Axiom OS installé, depuis la clé USB live
+import gi, os, subprocess, threading
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, GdkPixbuf
+
+CORE = "/usr/local/bin/axiom-upgrade-core"
+LIVE = os.path.exists("/run/live") or os.path.exists("/lib/live/mount")
+
+def core(*args, stream=None):
+    for pre in (["sudo", "-n"], ["pkexec"]):
+        try:
+            p = subprocess.Popen(pre + [CORE, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        except FileNotFoundError: continue
+        lines = []
+        for l in p.stdout:
+            lines.append(l.rstrip("\n"))
+            if stream: stream(l)
+        if p.wait() in (0, 2, 3): return p.returncode, lines
+    return 1, []
+
+class Win(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Mettre à jour Axiom OS"); self.set_default_size(560, 560); self.set_position(Gtk.WindowPosition.CENTER)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18); self.add(box)
+        try: box.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/axiom/logo.svg", 56, 56)), False, False, 0)
+        except Exception: pass
+        t = Gtk.Label(xalign=0, wrap=True)
+        t.set_markup("<b>Mettre à jour sans réinstaller</b>\nLes fichiers Axiom (thèmes, outils, réglages, menu de démarrage) sont remplacés par ceux de cette clé. "
+                     "Vos fichiers personnels et vos logiciels ne sont pas touchés. Une sauvegarde des fichiers remplacés est créée dans /var/backups.")
+        box.pack_start(t, False, False, 0)
+        self.combo = Gtk.ComboBoxText(); box.pack_start(self.combo, False, False, 0)
+        self.pk = Gtk.CheckButton(label="Installer aussi les nouveaux paquets (connexion internet requise)"); self.pk.set_active(True)
+        self.ui = Gtk.CheckButton(label="Réappliquer la disposition du bureau, le fond d'écran et le menu (réinitialise ces réglages)")
+        box.pack_start(self.pk, False, False, 0); box.pack_start(self.ui, False, False, 0)
+        self.go = Gtk.Button(label="Mettre à jour"); self.go.set_sensitive(False); self.go.connect("clicked", self.on_go); box.pack_start(self.go, False, False, 0)
+        self.tv = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD)
+        sc = Gtk.ScrolledWindow(); sc.add(self.tv); box.pack_start(sc, True, True, 0)
+        self.log("Recherche d'un Axiom OS installé…")
+        threading.Thread(target=self.scan, daemon=True).start()
+
+    def log(self, s):
+        b = self.tv.get_buffer(); b.insert(b.get_end_iter(), s if s.endswith("\n") else s + "\n")
+        self.tv.scroll_mark_onscreen(b.get_insert())
+    def scan(self):
+        if not LIVE: GLib.idle_add(self.log, "Cette fenêtre fonctionne uniquement en mode live (clé USB)."); return
+        rc, lines = core("detect"); GLib.idle_add(self.show, [l.split("|") for l in lines if l.count("|") == 2])
+    def show(self, items):
+        self.items = items
+        if not items:
+            self.log("Aucun Axiom OS installé trouvé (formats ext4, xfs, f2fs ; les disques chiffrés ne sont pas pris en charge)."); return
+        mine = "?"
+        try: mine = open("/usr/share/axiom/build-id").read().strip()
+        except Exception: pass
+        for dev, size, build in items: self.combo.append_text(f"{dev}  ({size})  -  version installée : {build}  →  cette clé : {mine}")
+        self.combo.set_active(0); self.go.set_sensitive(True); self.log(f"{len(items)} système(s) trouvé(s).")
+    def on_go(self, _b):
+        dev = self.items[self.combo.get_active()][0]; self.go.set_sensitive(False)
+        args = ["upgrade", dev] + (["--packages"] if self.pk.get_active() else []) + (["--reset-ui"] if self.ui.get_active() else [])
+        self.log(f"--- Mise à jour de {dev} ---")
+        threading.Thread(target=lambda: core(*args, stream=lambda l: GLib.idle_add(self.log, l)), daemon=True).start()
+
+w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()

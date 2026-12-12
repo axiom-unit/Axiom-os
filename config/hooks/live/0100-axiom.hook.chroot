@@ -6,6 +6,9 @@ sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Axiom OS 1.0 (base Debian 13)"/; s/^NAME=
 grep -q '^ID_LIKE=' /usr/lib/os-release || echo 'ID_LIKE=debian' >> /usr/lib/os-release
 echo "Axiom OS 1.0 \n \l" > /etc/issue
 echo "axiom" > /etc/hostname
+# Identifiant de build (utilisé par la mise à jour)
+mkdir -p /usr/share/axiom
+date '+%Y-%m-%d %H:%M' > /usr/share/axiom/build-id
 # Installateur : branding Axiom
 if [ -d /etc/calamares/branding/axiom ] && [ -f /etc/calamares/settings.conf ]; then
   sed -i 's/^branding:.*/branding: axiom/' /etc/calamares/settings.conf

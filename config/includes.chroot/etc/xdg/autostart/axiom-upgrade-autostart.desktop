@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Axiom mise à jour
+Exec=sh -c "grep -q axiom-update /proc/cmdline && axiom-upgrade"
+X-GNOME-Autostart-enabled=true
