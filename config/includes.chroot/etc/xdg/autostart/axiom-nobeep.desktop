@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Axiom sans bip
+Exec=xset b off
+X-GNOME-Autostart-enabled=true

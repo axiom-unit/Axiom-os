@@ -199,6 +199,12 @@ class Win(Gtk.Window):
         self.smsg = Gtk.Label(xalign=0)
         self.button(box, "Appliquer", lambda _b: self.smsg.set_markup("<small>Appliqué.</small>" if root("swappiness", str(int(self.sc.get_value()))) else "<small>Échec.</small>"))
         box.pack_start(self.smsg, False, False, 0)
+        self.sect(box, "Compte utilisateur")
+        grp = out(["id", "-nG"]).split()
+        self.note(box, "Vous êtes administrateur (groupe sudo)." if "sudo" in grp else "Attention : vous n'êtes pas dans le groupe sudo (droits d'administration limités).")
+        self.button(box, "Changer mon mot de passe", lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "passwd"]))
+        self.button(box, "Ajouter un utilisateur", lambda _b: subprocess.Popen(["xfce4-terminal", "-e",
+            "sh -c 'read -p \"Nom du nouvel utilisateur : \" u; sudo adduser \"$u\"; read -p \"Terminé, Entrée pour fermer\" x'"]))
         self.sect(box, "Programmes au démarrage")
         for n, (name, hidden) in autostart_items().items():
             c = Gtk.CheckButton(label=name); c.set_active(not hidden); c.connect("toggled", lambda w, nn=n: set_autostart(nn, w.get_active()))

@@ -82,3 +82,4 @@ libnotify-bin
 xfce4-notifyd
 flatpak
 xdg-desktop-portal-gtk
+accountsservice

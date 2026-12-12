@@ -31,6 +31,9 @@ if [ -f /etc/ufw/ufw.conf ]; then
   sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
   systemctl enable ufw 2>/dev/null || true
 fi
+# Pas de bip dans les terminaux, icônes à jour
+echo 'set bell-style none' >> /etc/inputrc
+gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 # Services inutiles pour cette machine
 for s in ModemManager cups-browsed avahi-daemon; do
   systemctl disable "$s" 2>/dev/null || true
