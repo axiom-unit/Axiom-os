@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import gi, os, glob, shutil, subprocess, threading, platform
+import gi, os, sys, glob, shutil, subprocess, threading, platform
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
@@ -130,7 +130,7 @@ class Win(Gtk.Window):
         main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=14); self.add(main)
         try: main.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/axiom/logo.svg", 48, 48)), False, False, 0)
         except Exception: pass
-        nb = Gtk.Notebook(); main.pack_start(nb, True, True, 0)
+        nb = Gtk.Notebook(); self.nb = nb; main.pack_start(nb, True, True, 0)
         for title, builder in (("Général", self.page_general), ("Apparence", self.page_look), ("Avancé", self.page_adv),
                                ("Diagnostic", self.page_diag), ("Logiciels", self.page_store)):
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12); builder(box)
@@ -202,6 +202,8 @@ class Win(Gtk.Window):
         self.sect(box, "Compte utilisateur")
         grp = out(["id", "-nG"]).split()
         self.note(box, "Vous êtes administrateur (groupe sudo)." if "sudo" in grp else "Attention : vous n'êtes pas dans le groupe sudo (droits d'administration limités).")
+        self.button(box, "Changer ma photo de profil…", self.on_photo)
+        self.button(box, "Changer mon nom affiché", lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "chfn"]))
         self.button(box, "Changer mon mot de passe", lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "passwd"]))
         self.button(box, "Ajouter un utilisateur", lambda _b: subprocess.Popen(["xfce4-terminal", "-e",
             "sh -c 'read -p \"Nom du nouvel utilisateur : \" u; sudo adduser \"$u\"; read -p \"Terminé, Entrée pour fermer\" x'"]))
@@ -217,6 +219,15 @@ class Win(Gtk.Window):
         row = Gtk.Box(spacing=8)
         self.button(row, "Lancer le diagnostic", self.on_diag); self.button(row, "Copier le rapport", self.on_copy)
         box.pack_start(row, False, False, 0); box.pack_start(self.tv, True, True, 0)
+
+    def on_photo(self, _b):
+        d = Gtk.FileChooserDialog(title="Choisir une photo", parent=self, action=Gtk.FileChooserAction.OPEN)
+        d.add_buttons("Annuler", Gtk.ResponseType.CANCEL, "Choisir", Gtk.ResponseType.OK)
+        f = Gtk.FileFilter(); f.set_name("Images"); f.add_mime_type("image/png"); f.add_mime_type("image/jpeg"); d.add_filter(f)
+        if d.run() == Gtk.ResponseType.OK:
+            try: shutil.copy(d.get_filename(), os.path.expanduser("~/.face"))
+            except Exception: pass
+        d.destroy()
 
     def on_diag(self, _b):
         self.tv.get_buffer().set_text("Diagnostic en cours…")
@@ -267,4 +278,9 @@ class Win(Gtk.Window):
         ok = root("clean"); freed = max(0, shutil.disk_usage("/").free - before) // 1048576
         self.cmsg.set_markup(f"<small>Terminé : environ {freed} Mo libérés." + ("" if ok else " (partie système ignorée)") + "</small>")
 
-w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()
+w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all()
+PAGES = {"general": 0, "look": 1, "advanced": 2, "diag": 3, "store": 4}
+if "--page" in sys.argv:
+    try: w.nb.set_current_page(PAGES.get(sys.argv[sys.argv.index("--page") + 1], 0))
+    except Exception: pass
+Gtk.main()

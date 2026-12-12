@@ -17,5 +17,22 @@ case "$1" in
     sysctl -w vm.swappiness="$2" >/dev/null
     echo "vm.swappiness = $2" > /etc/sysctl.d/99-zz-axiom-user.conf
     exit 0 ;;
+  prepare-disk)
+    dev="$2"
+    case "$dev" in /dev/sd[a-z]|/dev/nvme[0-9]n[0-9]|/dev/mmcblk[0-9]|/dev/vd[a-z]) ;; *) exit 2 ;; esac
+    [ -b "$dev" ] || exit 2
+    { [ -e /run/live ] || [ -e /lib/live/mount ]; } || exit 3
+    med=$(findmnt -n -o SOURCE /run/live/medium 2>/dev/null || findmnt -n -o SOURCE /lib/live/mount/medium 2>/dev/null)
+    if [ -n "$med" ]; then
+      pk=$(lsblk -no pkname "$med" 2>/dev/null | head -1)
+      [ -n "$pk" ] && [ "/dev/$pk" = "$dev" ] && exit 4
+    fi
+    for p in $(lsblk -nrpo NAME "$dev"); do swapoff "$p" 2>/dev/null; done
+    for p in $(lsblk -nrpo NAME "$dev" | tail -n +2); do umount "$p" 2>/dev/null; done
+    for p in $(lsblk -nrpo NAME "$dev" | tail -n +2); do wipefs -a "$p" >/dev/null 2>&1; done
+    wipefs -a "$dev" >/dev/null 2>&1
+    echo 'label: gpt' | sfdisk "$dev" >/dev/null 2>&1 || exit 5
+    partprobe "$dev" 2>/dev/null; udevadm settle 2>/dev/null
+    exit 0 ;;
   *) exit 2 ;;
 esac

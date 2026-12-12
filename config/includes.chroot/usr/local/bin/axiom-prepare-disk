@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# Prépare un disque (table GPT neuve) pour que l'installateur propose « Effacer le disque »
+import gi, os, re, subprocess
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+HELPER = "/usr/local/bin/axiom-tweaks-helper"
+
+def sh(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+
+def live_disk():
+    for m in ("/run/live/medium", "/lib/live/mount/medium"):
+        src = sh(["findmnt", "-n", "-o", "SOURCE", m])
+        if src:
+            pk = sh(["lsblk", "-no", "pkname", src]).split()
+            return "/dev/" + pk[0] if pk else src
+    return ""
+
+def disks():
+    ld, res = live_disk(), []
+    for l in sh(["lsblk", "-dnbP", "-o", "NAME,SIZE,MODEL,TYPE"]).splitlines():
+        d = dict(re.findall(r'(\w+)="([^"]*)"', l))
+        name = "/dev/" + d.get("NAME", "")
+        if d.get("TYPE") != "disk" or name.startswith(("/dev/zram", "/dev/sr")) or name == ld: continue
+        res.append((name, f'{name}  -  {int(d.get("SIZE", "0")) / 1e9:.0f} Go  -  {d.get("MODEL", "").strip() or "disque"}'))
+    return res
+
+def run(dev):
+    for cmd in (["sudo", "-n", HELPER, "prepare-disk", dev], ["pkexec", HELPER, "prepare-disk", dev]):
+        rc = subprocess.call(cmd)
+        if rc == 0 or rc in (2, 3, 4, 5): return rc
+    return 1
+
+class Win(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Préparer le disque"); self.set_default_size(500, 330); self.set_position(Gtk.WindowPosition.CENTER)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=20); self.add(box)
+        w = Gtk.Label(xalign=0, wrap=True)
+        w.set_markup("<b>ATTENTION : cette action EFFACE TOUT le disque choisi</b> (Windows et vos données comprises).\n"
+                     "Elle crée une table de partitions neuve, pour que l'installateur propose « Effacer le disque ».")
+        box.pack_start(w, False, False, 0)
+        self.combo = Gtk.ComboBoxText(); self.items = disks()
+        for _n, label in self.items: self.combo.append_text(label)
+        if self.items: self.combo.set_active(0)
+        self.combo.connect("changed", self.check); box.pack_start(self.combo, False, False, 0)
+        self.entry = Gtk.Entry(); self.entry.set_placeholder_text("Tapez le nom du disque pour confirmer (ex. mmcblk0)")
+        self.entry.connect("changed", self.check); box.pack_start(self.entry, False, False, 0)
+        self.go = Gtk.Button(label="Effacer et préparer ce disque"); self.go.set_sensitive(False)
+        self.go.connect("clicked", self.on_go); box.pack_start(self.go, False, False, 0)
+        self.msg = Gtk.Label(xalign=0, wrap=True); box.pack_start(self.msg, False, False, 0)
+        self.inst = Gtk.Button(label="Lancer l'installateur"); self.inst.set_no_show_all(True)
+        self.inst.connect("clicked", lambda _b: subprocess.Popen(["sudo", "-E", "calamares"])); box.pack_start(self.inst, False, False, 0)
+        if not self.items: self.msg.set_text("Aucun disque interne détecté.")
+
+    def current(self):
+        i = self.combo.get_active(); return self.items[i][0] if i >= 0 else ""
+    def check(self, *_):
+        d = self.current(); self.go.set_sensitive(bool(d) and self.entry.get_text().strip() == os.path.basename(d))
+    def on_go(self, _b):
+        d = self.current(); self.msg.set_text("Préparation en cours…"); self.go.set_sensitive(False)
+        while Gtk.events_pending(): Gtk.main_iteration()
+        rc = run(d)
+        texts = {0: f"Terminé : {d} est prêt. Lancez l'installateur et choisissez « Effacer le disque ».",
+                 3: "Disponible uniquement en mode live (clé USB).", 4: "Refusé : c'est le disque de démarrage (la clé USB).",
+                 5: "Échec de la création de la table de partitions."}
+        self.msg.set_text(texts.get(rc, "Échec (droits insuffisants ?)."))
+        if rc == 0: self.inst.show()
+
+w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()
