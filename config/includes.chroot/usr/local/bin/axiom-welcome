@@ -30,14 +30,17 @@ class Win(Gtk.Window):
         info.set_markup(f"<small>Noyau {platform.release()}  •  RAM {tot} Mo ({av} Mo libres)  •  zram actif</small>")
         box.pack_start(info, False, False, 6)
 
-        def btn(label, cmd):
-            b = Gtk.Button(label=label); b.connect("clicked", lambda _b: run(cmd)); box.pack_start(b, False, False, 0)
+        def btn(icon, label, cmd):
+            b = Gtk.Button(label=label)
+            b.set_image(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
+            b.set_always_show_image(True)
+            b.connect("clicked", lambda _b: run(cmd)); box.pack_start(b, False, False, 0)
         if LIVE:
-            btn("💾  Installer Axiom OS sur l'eMMC", ["sudo", "-E", "calamares"])
-        btn("🌐  Configurer le Wi-Fi", ["nm-connection-editor"])
-        btn("🦊  Ouvrir Firefox", ["firefox-esr"])
-        btn("🎨  Apparence", ["xfce4-appearance-settings"])
-        btn("🔋  Gestion de l'énergie", ["xfce4-power-manager-settings"])
+            btn("system-software-install", "Installer Axiom OS sur l'eMMC", ["sudo", "-E", "calamares"])
+        btn("network-wireless", "Configurer le Wi-Fi", ["nm-connection-editor"])
+        btn("web-browser", "Ouvrir Firefox", ["firefox-esr"])
+        btn("preferences-desktop-theme", "Apparence", ["xfce4-appearance-settings"])
+        btn("battery", "Gestion de l'énergie", ["xfce4-power-manager-settings"])
 
         self.chk = Gtk.CheckButton(label="Ne plus afficher au démarrage"); self.chk.set_active(not LIVE)
         box.pack_start(self.chk, False, False, 8)
