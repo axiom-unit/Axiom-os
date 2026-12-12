@@ -1,0 +1,12 @@
+[Unit]
+Description=Axiom OS - réglages du premier démarrage
+ConditionPathExists=!/var/lib/axiom/firstboot-done
+ConditionKernelCommandLine=!boot=live
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/axiom-firstboot
+
+[Install]
+WantedBy=multi-user.target

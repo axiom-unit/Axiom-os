@@ -42,3 +42,6 @@ for s in ModemManager cups-browsed avahi-daemon; do
   systemctl disable "$s" 2>/dev/null || true
 done
 systemctl enable fstrim.timer 2>/dev/null || true
+systemctl enable axiom-firstboot.service 2>/dev/null || true
+# Démarrage plus rapide : ne pas attendre le réseau
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true

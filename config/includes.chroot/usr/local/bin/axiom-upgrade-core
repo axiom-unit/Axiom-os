@@ -7,7 +7,7 @@ T=/mnt/axiom-target
 # Fichiers Axiom appliqués sur le système installé (chemins relatifs à /)
 PAYLOAD="
 usr/local/bin/axiom-welcome usr/local/bin/axiom-tweaks usr/local/bin/axiom-tweaks-helper
-usr/local/bin/axiom-first-login usr/local/bin/axiom-update-check
+usr/local/bin/axiom-first-login usr/local/bin/axiom-update-check usr/local/bin/axiom-firstboot
 usr/share/axiom usr/share/backgrounds/axiom usr/share/plymouth/themes/axiom usr/share/grub/themes/axiom
 usr/share/icons/hicolor/scalable/apps/axiom-menu.svg usr/share/icons/hicolor/scalable/apps/axiom-os.svg
 usr/share/applications/axiom-tweaks.desktop usr/share/applications/axiom-welcome.desktop
@@ -20,6 +20,8 @@ etc/xdg/autostart/axiom-nobeep.desktop etc/xdg/autostart/axiom-polkit.desktop
 etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
 etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml etc/xdg/xfce4/panel/whiskermenu-1.rc etc/xdg/xfce4/terminal/terminalrc
 etc/firefox/policies/policies.json etc/apt/apt.conf.d/20auto-upgrades
+etc/systemd/system/axiom-firstboot.service etc/systemd/system.conf.d/axiom.conf etc/systemd/user.conf.d/axiom.conf
+etc/tmpfiles.d/axiom-thp.conf etc/modules-load.d/axiom-bbr.conf
 "
 
 collect() {  # remplit FILES avec les chemins existants dans la source
@@ -111,6 +113,9 @@ upgrade() {
     command -v plymouth-set-default-theme >/dev/null && plymouth-set-default-theme axiom
     update-initramfs -u -k all 2>&1 | tail -2
     update-grub 2>&1 | tail -3
+    systemctl enable axiom-firstboot.service 2>/dev/null
+    rm -f /var/lib/axiom/firstboot-done
+    systemctl disable NetworkManager-wait-online.service 2>/dev/null
     true'
 
   echo "[6/6] Réglages utilisateur"

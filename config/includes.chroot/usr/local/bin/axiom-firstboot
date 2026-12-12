@@ -1,0 +1,14 @@
+#!/bin/bash
+# Réglages du premier démarrage du système installé
+M=/var/lib/axiom; mkdir -p "$M"
+[ -e "$M/firstboot-done" ] && exit 0
+if [ -f /etc/fstab ] && grep -Eq '^[^#].*[[:space:]]ext4[[:space:]]' /etc/fstab; then
+  cp -n /etc/fstab /etc/fstab.axiom-backup
+  awk '$1 !~ /^#/ && NF >= 4 && $3 == "ext4" && $4 !~ /noatime/ { $4 = $4 ",noatime" } { print }' /etc/fstab > /etc/fstab.axiom-new
+  if [ -s /etc/fstab.axiom-new ]; then
+    mv /etc/fstab.axiom-new /etc/fstab
+    mount -o remount,noatime / 2>/dev/null || { cp /etc/fstab.axiom-backup /etc/fstab; echo "noatime refusé, fstab restauré"; }
+  fi
+fi
+touch "$M/firstboot-done"
+exit 0
