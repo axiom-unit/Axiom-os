@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axiom OS — light, fast, made for your laptop</title>
+<meta name="description" content="Axiom OS: a Debian-based Linux system optimized for modest hardware (4 GB of RAM, eMMC).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%230B1020'/%3E%3Cpath d='M128 48 198 200h-34l-36-80-36 80H58z' fill='%2322D3EE'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f7fb;--fg:#0b1020;--muted:#475569;--card:#fff;--line:#e2e8f0;--a:#0891b2;--b:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--fg:#f1f5f9;--muted:#94a3b8;--card:#131a30;--line:#222b47;--a:#22d3ee;--b:#8b5cf6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+.lang{text-align:right;padding-top:14px;font-size:.9rem}
+header.hero{padding:40px 0 56px;text-align:center;background:radial-gradient(60% 60% at 70% 0,rgba(34,211,238,.18),transparent),radial-gradient(50% 60% at 10% 100%,rgba(139,92,246,.2),transparent)}
+.logo{width:88px;height:88px}
+h1{font-size:clamp(2.2rem,6vw,3.6rem);margin:16px 0 8px;letter-spacing:-.02em}
+.grad{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:1.15rem;max-width:620px;margin:0 auto 28px}
+.btn{display:inline-block;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none;margin:4px}
+.primary{background:linear-gradient(90deg,var(--a),var(--b));color:#fff}
+.ghost{border:1px solid var(--line);color:var(--fg)}
+section{padding:44px 0}
+h2{font-size:1.6rem;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 6px;font-size:1.05rem}
+.card p{margin:0;color:var(--muted);font-size:.95rem}
+.shot{width:100%;border-radius:16px;border:1px solid var(--line);display:block}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px}
+td,th{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left}
+td:first-child{color:var(--muted);width:38%}
+ol{padding-left:20px;color:var(--muted)} ol b{color:var(--fg)}
+code{background:var(--card);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:.9em}
+footer{padding:32px 0 56px;color:var(--muted);font-size:.9rem;text-align:center}
+a{color:var(--a)}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<div class="lang"><a href="../">Français</a></div>
+<svg class="logo" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><rect width="256" height="256" rx="56" fill="#0B1020"/><path d="M128 48 198 200h-34l-36-80-36 80H58z" fill="url(#g)"/><rect x="88" y="164" width="80" height="16" rx="8" fill="url(#g)"/></svg>
+<h1><span class="grad">Axiom OS</span></h1>
+<p class="lead">A light and fast Linux system, finely tuned for modest hardware&nbsp;: 4&nbsp;GB of RAM, eMMC storage, Celeron processor. Version 2.0.</p>
+<a class="btn primary" href="https://github.com/axiom-unit/Axiom-os/releases/latest">Download the ISO</a>
+<a class="btn ghost" href="https://github.com/axiom-unit/Axiom-os">Source code</a>
+</div></header>
+<main class="wrap">
+<section><img class="shot" src="../preview.jpg" alt="Axiom OS wallpaper preview"></section>
+<section><h2>Why Axiom&nbsp;?</h2><div class="grid"><div class="card"><h3>Made for 4&nbsp;GB</h3><p>zram, EarlyOOM and a lean XFCE desktop&nbsp;: the system stays smooth with little memory.</p></div><div class="card"><h3>Hardware profiles</h3><p>Detects RAM and storage, tunes settings automatically, with Standard, Lite and Dev variants.</p></div><div class="card"><h3>eMMC protected</h3><p>In-memory logs, deferred writes and regular TRIM to spare your storage.</p></div><div class="card"><h3>Axiom Tweaks</h3><p>Power, accent colors, wallpapers, before/after benchmark, diagnostics and a Flatpak store.</p></div><div class="card"><h3>Safe by default</h3><p>Firewall on and automatic security updates, on a Debian base.</p></div><div class="card"><h3>Update without reinstalling</h3><p>Just boot the new USB drive to update Axiom's files, without touching your data.</p></div></div></section>
+<section><h2>Optimized for</h2><div class="tablewrap"><table><tr><td>Reference machine</td><td>Lenovo IdeaPad 1 15IGL7</td></tr><tr><td>Processor</td><td>Intel Celeron N4120 (4 cores)</td></tr><tr><td>Graphics</td><td>Intel UHD 600 (VA-API video acceleration)</td></tr><tr><td>Wi-Fi</td><td>Realtek RTL8822CE (rtw88 driver)</td></tr><tr><td>Base</td><td>Debian 13 “Trixie”, XFCE desktop</td></tr><tr><td>Languages</td><td>French, English</td></tr></table></div></section>
+<section><h2>Install in 4 steps</h2><ol><li><b>Download</b> the ISO from the Releases page and verify its SHA256 checksum.</li><li><b>Create a USB drive</b> with Rufus (GPT, UEFI) or balenaEtcher.</li><li><b>Boot</b> from it (<code>F12</code> on the IdeaPad). Disable Secure Boot if needed.</li><li><b>Try live mode</b>, then click “Install Axiom OS” when you are ready.</li></ol></section>
+<section><h2>Documentation</h2><p><a href="https://github.com/axiom-unit/Axiom-os/blob/main/help/FAQ.en.md">FAQ</a> · <a href="https://github.com/axiom-unit/Axiom-os/blob/main/help/TROUBLESHOOTING.en.md">Troubleshooting</a> · <a href="https://github.com/axiom-unit/Axiom-os/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/axiom-unit/Axiom-os/blob/main/CONTRIBUTING.md">Contributing</a></p></section>
+</main>
+<footer><div class="wrap">Axiom OS is a community project based on Debian GNU/Linux. Back up your data before any installation.</div></footer>
+</body>
+</html>

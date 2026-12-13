@@ -1,0 +1,12 @@
+git
+build-essential
+python3-pip
+python3-venv
+geany
+tmux
+jq
+ripgrep
+sqlite3
+shellcheck
+gdb
+cmake

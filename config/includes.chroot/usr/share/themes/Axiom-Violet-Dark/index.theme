@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Axiom-Violet-Dark
+Comment=Axiom OS - accent violet
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Axiom-Violet-Dark
+MetacityTheme=Arc-Dark
+IconTheme=Papirus-Dark

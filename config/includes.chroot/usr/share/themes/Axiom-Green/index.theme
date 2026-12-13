@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Axiom-Green
+Comment=Axiom OS - accent green
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Axiom-Green
+MetacityTheme=Arc
+IconTheme=Papirus-Light

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Axiom-Orange-Dark
+Comment=Axiom OS - accent orange
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Axiom-Orange-Dark
+MetacityTheme=Arc-Dark
+IconTheme=Papirus-Dark

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Détecte le matériel et applique le profil adapté (mémoire, zram, swappiness)
+D=/var/lib/axiom; mkdir -p "$D"
+ram_mb=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 1024 ))
+cpu=$(awk -F: '/model name/{sub(/^ /,"",$2); print $2; exit}' /proc/cpuinfo)
+gpu=$(lspci 2>/dev/null | grep -Ei 'vga|3d|display' | head -1 | sed 's/^[^:]*: //')
+laptop=0; ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && laptop=1
+src=$(findmnt -n -o SOURCE / 2>/dev/null); disk=$(lsblk -no pkname "$src" 2>/dev/null | head -1)
+storage=inconnu
+case "$disk" in
+  mmcblk*) storage=emmc ;;
+  nvme*)   storage=nvme ;;
+  "")      ;;
+  *)       [ "$(cat /sys/block/$disk/queue/rotational 2>/dev/null)" = 1 ] && storage=hdd || storage=ssd ;;
+esac
+
+if   [ "$ram_mb" -le 4600 ];  then profile=lowmem;      zram="ram";     swp=150
+elif [ "$ram_mb" -le 12000 ]; then profile=standard;    zram="ram / 2"; swp=100
+else                               profile=performance; zram="ram / 4"; swp=60
+fi
+
+# zram : lu au prochain démarrage
+mkdir -p /etc/systemd/zram-generator.conf.d
+printf '[zram0]\nzram-size = %s\ncompression-algorithm = zstd\nswap-priority = 100\n' "$zram" > /etc/systemd/zram-generator.conf.d/90-axiom-profile.conf.new
+cmp -s /etc/systemd/zram-generator.conf.d/90-axiom-profile.conf.new /etc/systemd/zram-generator.conf.d/90-axiom-profile.conf \
+  && rm -f /etc/systemd/zram-generator.conf.d/90-axiom-profile.conf.new \
+  || mv /etc/systemd/zram-generator.conf.d/90-axiom-profile.conf.new /etc/systemd/zram-generator.conf.d/90-axiom-profile.conf
+
+# swappiness : appliqué tout de suite sauf si l'utilisateur a choisi sa valeur
+printf 'vm.swappiness = %s\n' "$swp" > /etc/sysctl.d/99-zz-axiom-profile.conf
+[ -e /etc/sysctl.d/99-zz-axiom-user.conf ] || sysctl -w vm.swappiness="$swp" >/dev/null 2>&1
+
+cat > "$D/profile" <<EOP
+profile=$profile
+ram_mb=$ram_mb
+cpu=$cpu
+gpu=$gpu
+storage=$storage
+laptop=$laptop
+EOP
+exit 0

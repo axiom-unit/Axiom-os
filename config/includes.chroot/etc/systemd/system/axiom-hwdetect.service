@@ -1,0 +1,11 @@
+[Unit]
+Description=Axiom OS - détection du matériel et profil
+ConditionKernelCommandLine=!boot=live
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/axiom-hwdetect
+
+[Install]
+WantedBy=multi-user.target

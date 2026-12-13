@@ -1,0 +1,46 @@
+name: "Bug / Problème"
+description: "Signaler un problème / Report a problem"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Consultez d'abord la FAQ et le dépannage (dossier `help/`). / Thanks! Please check the FAQ and troubleshooting first (`help/` folder).
+  - type: textarea
+    id: what
+    attributes:
+      label: "Que se passe-t-il ? / What happens?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Comment le reproduire ? / How to reproduce?"
+  - type: input
+    id: version
+    attributes:
+      label: "Version d'Axiom OS / Axiom OS version"
+      placeholder: "2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: variant
+    attributes:
+      label: "Variante / Variant"
+      options: ["Standard", "Lite", "Dev"]
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Contexte / Context"
+      options: ["Mode live (USB)", "Système installé / Installed system", "Machine virtuelle / Virtual machine"]
+  - type: input
+    id: hardware
+    attributes:
+      label: "Matériel / Hardware"
+      placeholder: "Lenovo IdeaPad 1 15IGL7"
+  - type: textarea
+    id: report
+    attributes:
+      label: "Rapport de diagnostic / Diagnostic report"
+      description: "Axiom Tweaks → Diagnostic → Copier le rapport / Copy report"
+      render: text

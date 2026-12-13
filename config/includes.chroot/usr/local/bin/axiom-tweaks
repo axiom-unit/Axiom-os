@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-import gi, os, sys, glob, shutil, subprocess, threading, platform
+import gi, os, sys, re, json, time, glob, shutil, subprocess, threading, platform
+sys.path.insert(0, "/usr/local/lib/axiom")
+try:
+    from axiom_i18n import _
+except Exception:
+    def _(s): return s
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
@@ -8,18 +13,55 @@ PS = "/sys/devices/system/cpu/intel_pstate/"
 LAYOUT = "/usr/share/axiom/layouts/modern/xfce4-panel.xml"
 WALLS = sorted(glob.glob("/usr/share/backgrounds/axiom/*.jpg"))
 HOME = os.path.expanduser("~")
-APPS = [("LibreOffice (bureautique)", "org.libreoffice.LibreOffice"), ("VLC (vidéo)", "org.videolan.VLC"),
-        ("GIMP (retouche photo)", "org.gimp.GIMP"), ("Thunderbird (e-mails)", "org.mozilla.Thunderbird"),
-        ("Telegram", "org.telegram.desktop"), ("Discord", "com.discordapp.Discord"),
-        ("Bitwarden (mots de passe)", "com.bitwarden.desktop"), ("Audacity (audio)", "org.audacityteam.Audacity")]
+BENCH_FILE = os.path.join(HOME, ".local", "share", "axiom", "benchmarks.json")
+ACCENTS = [("Cyan", "#22D3EE", "Cyan"), ("Violet", "#8B5CF6", "Violet"), ("Green", "#34D399", "Vert"),
+           ("Orange", "#FB923C", "Orange"), ("Pink", "#EC4899", "Rose")]
+SELECTION = [("org.libreoffice.LibreOffice", "LibreOffice"), ("org.videolan.VLC", "VLC"), ("org.gimp.GIMP", "GIMP"),
+             ("org.mozilla.Thunderbird", "Thunderbird"), ("org.telegram.desktop", "Telegram"), ("com.discordapp.Discord", "Discord"),
+             ("com.bitwarden.desktop", "Bitwarden"), ("org.audacityteam.Audacity", "Audacity")]
+CATS = [("Sélection", SELECTION),
+        ("Bureautique", [("org.libreoffice.LibreOffice", "LibreOffice"), ("org.onlyoffice.desktopeditors", "OnlyOffice"),
+                         ("md.obsidian.Obsidian", "Obsidian"), ("net.cozic.joplin_desktop", "Joplin")]),
+        ("Internet", [("org.mozilla.Thunderbird", "Thunderbird"), ("org.telegram.desktop", "Telegram"), ("com.discordapp.Discord", "Discord"),
+                      ("org.signal.Signal", "Signal"), ("org.chromium.Chromium", "Chromium"), ("com.brave.Browser", "Brave")]),
+        ("Multimédia", [("org.videolan.VLC", "VLC"), ("io.mpv.Mpv", "mpv"), ("com.spotify.Client", "Spotify"),
+                        ("org.audacityteam.Audacity", "Audacity"), ("com.obsproject.Studio", "OBS Studio"), ("org.kde.kdenlive", "Kdenlive")]),
+        ("Graphisme", [("org.gimp.GIMP", "GIMP"), ("org.inkscape.Inkscape", "Inkscape"), ("org.kde.krita", "Krita"),
+                       ("org.darktable.Darktable", "darktable")]),
+        ("Développement", [("com.visualstudio.code", "Visual Studio Code"), ("io.github.shiftey.Desktop", "GitHub Desktop"),
+                           ("org.sqlitebrowser.sqlitebrowser", "DB Browser for SQLite")]),
+        ("Jeux", [("net.supertuxkart.SuperTuxKart", "SuperTuxKart"), ("org.libretro.RetroArch", "RetroArch"),
+                  ("org.prismlauncher.PrismLauncher", "Prism Launcher"), ("com.valvesoftware.Steam", "Steam")]),
+        ("Utilitaires", [("com.bitwarden.desktop", "Bitwarden"), ("org.keepassxc.KeePassXC", "KeePassXC"),
+                         ("com.github.tchx84.Flatseal", "Flatseal"), ("org.localsend.localsend_app", "LocalSend"),
+                         ("org.qbittorrent.qBittorrent", "qBittorrent")])]
+INSTALLED = "Installées"
+
+BENCH_CPU = r'''
+import hashlib, time, json
+from multiprocessing import Pool
+def work(n):
+    b = b"x" * 1048576; h = hashlib.sha256()
+    for _i in range(n): h.update(b)
+    return 1
+if __name__ == "__main__":
+    t = time.time(); work(300); single = 300 / (time.time() - t)
+    t = time.time()
+    with Pool(4) as p: p.map(work, [150] * 4)
+    multi = 600 / (time.time() - t)
+    print(json.dumps({"cpu_single": round(single), "cpu_multi": round(multi)}))
+'''
 
 def rd(p, d=None):
     try: return open(p).read().strip()
     except Exception: return d
 
-def out(cmd, t=15):
+VERSION = rd("/usr/share/axiom/version", "?")
+VARIANT = rd("/usr/share/axiom/variant", "standard")
+
+def out(cmd, t=15, env=None):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t); return (r.stdout + r.stderr).strip()
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=env); return (r.stdout + r.stderr).strip()
     except Exception: return ""
 
 def root(*a):
@@ -43,11 +85,20 @@ def apply_wall(path):
             xf("xfce4-desktop", b + "/last-image", path); xf("xfce4-desktop", b + "/image-style", "5", "int")
     subprocess.call(["xfdesktop", "--reload"])
 
-def is_dark(): return "dark" in xf("xsettings", "/Net/ThemeName").lower()
-def set_dark(d):
-    xf("xsettings", "/Net/ThemeName", "Arc-Dark" if d else "Arc")
-    xf("xsettings", "/Net/IconThemeName", "Papirus-Dark" if d else "Papirus-Light")
-    xf("xfwm4", "/general/theme", "Arc-Dark" if d else "Arc")
+def theme_name(): return xf("xsettings", "/Net/ThemeName")
+def is_dark(): return "dark" in theme_name().lower()
+def current_accent():
+    m = re.match(r"Axiom-([A-Za-z]+?)(-Dark)?$", theme_name()); return m.group(1) if m else None
+
+def apply_theme(accent, dark):
+    base = f"Axiom-{accent}" if accent else "Arc"
+    name = base + ("-Dark" if dark else "") if accent else ("Arc-Dark" if dark else "Arc")
+    xf("xsettings", "/Net/ThemeName", name)
+    xf("xsettings", "/Net/IconThemeName", "Papirus-Dark" if dark else "Papirus-Light")
+    xf("xfwm4", "/general/theme", "Arc-Dark" if dark else "Arc")
+
+def set_dark(d): apply_theme(current_accent(), d)
+def set_accent(a): apply_theme(a, is_dark())
 
 def set_layout(modern):
     X = f"{HOME}/.config/xfce4/xfconf/xfce-perchannel-xml"; f = X + "/xfce4-panel.xml"
@@ -65,7 +116,7 @@ def mem():
 
 def zram():
     s = rd("/sys/block/zram0/mm_stat")
-    if not s: return "inactif"
+    if not s: return _("inactif")
     f = s.split(); return f"{int(f[0])//1048576} Mo → {int(f[1])//1048576} Mo"
 
 def cpu():
@@ -75,16 +126,16 @@ def cpu():
 
 def battery():
     for b in glob.glob("/sys/class/power_supply/BAT*"): return f"{rd(b+'/capacity','?')} % ({rd(b+'/status','?')})"
-    return "secteur"
+    return _("secteur")
 
 def emmc():
     for p in glob.glob("/sys/block/mmcblk*/device/life_time"):
         v = rd(p, "").split(); eol = rd(os.path.dirname(p) + "/pre_eol_info", "")
-        try: a = int(v[0], 16); use = "dépassée" if a >= 11 else f"{(a-1)*10}-{a*10} % utilisée"
-        except Exception: use = "inconnue"
-        st = {"0x01": "normal", "0x02": "avertissement", "0x03": "urgent"}.get(eol.split()[0] if eol else "", "?")
-        return f"usure {use}, état {st}"
-    return "non exposé par cette puce eMMC"
+        try: a = int(v[0], 16); use = _("dépassée") if a >= 11 else f"{(a-1)*10}-{a*10} %"
+        except Exception: use = _("inconnue")
+        st = {"0x01": _("normal"), "0x02": _("avertissement"), "0x03": _("urgent")}.get(eol.split()[0] if eol else "", "?")
+        return _("usure {use}, état {st}").format(use=use, st=st)
+    return _("non exposé par cette puce eMMC")
 
 def thp():
     t = rd("/sys/kernel/mm/transparent_hugepage/enabled", "")
@@ -97,23 +148,125 @@ def noatime():
         if len(f) > 3 and f[1] == "/": r = "noatime" in f[3]
     return r
 
+def hwprofile():
+    d = {}
+    for l in (rd("/var/lib/axiom/profile", "") or "").splitlines():
+        if "=" in l: k, v = l.split("=", 1); d[k] = v
+    return d
+
 def diag():
-    L = ["=== Axiom OS - Diagnostic ===", f"Noyau : {platform.release()}",
-         f"Processeur : {[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]}"]
+    L = ["=== Axiom OS - " + _("Diagnostic") + " ===", f"Axiom OS {VERSION} ({VARIANT})", _("Noyau") + f" : {platform.release()}",
+         _("Processeur") + f" : {[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]}"]
+    hp = hwprofile()
+    if hp: L.append(_("Profil matériel") + f" : {hp.get('profile','?')} ({hp.get('storage','?')}, {_('portable') if hp.get('laptop')=='1' else _('fixe')})")
     u, t = mem(); L += [f"RAM : {u}/{t} Mo", f"zram : {zram()}", f"swappiness : {rd('/proc/sys/vm/swappiness','?')}"]
-    du = shutil.disk_usage("/"); L.append(f"Disque / : {du.free//2**30} Go libres sur {du.total//2**30} Go")
+    du = shutil.disk_usage("/"); L.append(_("Disque /") + f" : {du.free//2**30} " + _("Go libres sur") + f" {du.total//2**30} Go")
     L.append(f"eMMC : {emmc()}")
-    wl = [os.path.basename(os.path.dirname(p)) for p in glob.glob("/sys/class/net/*/wireless")]
-    for w in wl:
-        drv = os.path.basename(os.path.realpath(f"/sys/class/net/{w}/device/driver"))
-        L.append(f"Wi-Fi {w} : pilote {drv}")
-    L.append("Réseau : " + (out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev"]).replace("\n", " | ") or "indisponible"))
+    for w in [os.path.basename(os.path.dirname(p)) for p in glob.glob("/sys/class/net/*/wireless")]:
+        drv = os.path.basename(os.path.realpath(f"/sys/class/net/{w}/device/driver")); L.append(f"Wi-Fi {w} : " + _("pilote") + f" {drv}")
+    L.append(_("Réseau") + " : " + (out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev"]).replace("\n", " | ") or _("indisponible")))
     va = out(["vainfo"], 10); prof = va.count("VAProfile")
-    drv = next((l.split(":", 1)[1].strip() for l in va.splitlines() if "Driver version" in l), "non détecté")
-    L.append(f"GPU (VA-API) : {drv}, {prof} profils vidéo")
-    L.append(f"Optimisations : TCP {rd('/proc/sys/net/ipv4/tcp_congestion_control', '?')}, pages géantes {thp()}, noatime {'oui' if noatime() else 'non'}")
-    L.append("Démarrage : " + (out(["systemd-analyze"]).splitlines() or ["indisponible"])[0])
+    drv = next((l.split(":", 1)[1].strip() for l in va.splitlines() if "Driver version" in l), _("non détecté"))
+    L.append(f"GPU (VA-API) : {drv}, {prof} " + _("profils vidéo"))
+    L.append(_("Optimisations") + f" : TCP {rd('/proc/sys/net/ipv4/tcp_congestion_control', '?')}, THP {thp()}, noatime " + (_("oui") if noatime() else _("non")))
+    L.append(_("Démarrage") + " : " + (out(["systemd-analyze"]).splitlines() or [_("indisponible")])[0])
     return "\n".join(L)
+
+# ---------- Benchmark ----------
+def parse_dur(s):
+    t = 0.0
+    for v, u in re.findall(r"([\d.]+)\s*(min|ms|s)\b", s):
+        v = float(v); t += v * 60 if u == "min" else (v / 1000 if u == "ms" else v)
+    return t
+
+def boot_seconds():
+    o = out(["systemd-analyze"], env=dict(os.environ, LC_ALL="C"))
+    m = re.search(r"=\s*(.+)$", o.splitlines()[0]) if o else None
+    return round(parse_dur(m.group(1)), 1) if m else None
+
+def dd_speed(cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), timeout=300)
+    m = re.search(r"([\d.]+)\s*(kB|MB|GB|B)/s", r.stderr)
+    if not m: return None
+    return float(m.group(1)) * {"kB": 0.001, "B": 1e-6, "MB": 1, "GB": 1000}[m.group(2)]
+
+def bench_disk():
+    f = os.path.join(HOME, ".cache", "axiom-bench.tmp"); os.makedirs(os.path.dirname(f), exist_ok=True)
+    w = dd_speed(["dd", "if=/dev/zero", f"of={f}", "bs=1M", "count=256", "conv=fdatasync"])
+    r = dd_speed(["dd", f"if={f}", "of=/dev/null", "bs=1M", "iflag=direct"]) or dd_speed(["dd", f"if={f}", "of=/dev/null", "bs=1M"])
+    try: os.remove(f)
+    except OSError: pass
+    return (round(w) if w else None, round(r) if r else None)
+
+def bench_cpu():
+    try: return json.loads(subprocess.run([sys.executable, "-c", BENCH_CPU], capture_output=True, text=True, timeout=300).stdout)
+    except Exception: return {"cpu_single": None, "cpu_multi": None}
+
+def load_history():
+    try: return json.load(open(BENCH_FILE))
+    except Exception: return []
+
+def run_bench(label):
+    c = bench_cpu(); w, r = bench_disk()
+    rec = {"date": time.strftime("%Y-%m-%d %H:%M"), "label": label, "version": VERSION, "boot": boot_seconds(),
+           "ram": mem()[0], "cpu_single": c.get("cpu_single"), "cpu_multi": c.get("cpu_multi"), "disk_w": w, "disk_r": r}
+    h = load_history(); h.append(rec); h = h[-30:]
+    os.makedirs(os.path.dirname(BENCH_FILE), exist_ok=True)
+    json.dump(h, open(BENCH_FILE, "w"))
+    return h
+
+def bench_text(h):
+    if not h: return _("Aucune mesure pour l'instant.")
+    cur, prev = h[-1], (h[-2] if len(h) > 1 else None)
+    mb, mbs = _("Mo"), _("Mo/s")
+    def line(label, key, unit, better):
+        v = cur.get(key)
+        if v is None: return f"{label} : ?"
+        s = f"{label} : {v} {unit}"
+        if prev and prev.get(key):
+            p = (v - prev[key]) / prev[key] * 100
+            if abs(p) >= 3:
+                good = p < 0 if better == "low" else p > 0
+                s += f"  ({p:+.0f} % - {_('mieux') if good else _('moins bien')})"
+        return s
+    L = [_("Dernière mesure") + f" : {cur.get('label') or cur['date']}  ({cur['date']})", "",
+         line(_("Démarrage"), "boot", "s", "low"), line(_("RAM utilisée"), "ram", mb, "low"),
+         line(_("Processeur, 1 cœur"), "cpu_single", mbs, "high"), line(_("Processeur, 4 cœurs"), "cpu_multi", mbs, "high"),
+         line(_("Disque, écriture"), "disk_w", mbs, "high"), line(_("Disque, lecture"), "disk_r", mbs, "high"), "",
+         _("Historique") + " :"]
+    for x in reversed(h[-6:]):
+        L.append(f"{x['date']}  {(x.get('label') or '-')[:18]:<18}  {x.get('boot') or '?':>5} s  {x.get('ram') or '?':>5} {mb}  "
+                 f"{x.get('cpu_multi') or '?':>5}  {x.get('disk_w') or '?':>4}/{x.get('disk_r') or '?':<4}")
+    return "\n".join(L)
+
+# ---------- Flatpak ----------
+def flat(*a, t=300):
+    return subprocess.run(["flatpak", "--user", *a], capture_output=True, text=True, timeout=t)
+
+def ensure_flathub():
+    flat("remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
+
+def installed_apps():
+    res = {}
+    for l in flat("list", "--app", "--columns=application,name").stdout.splitlines():
+        p = l.split("\t")
+        if p and p[0]: res[p[0]] = p[1] if len(p) > 1 else p[0]
+    return res
+
+APPID = re.compile(r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$")
+def parse_search(text):
+    items = []
+    for l in text.splitlines():
+        p = l.split("\t")
+        if p and APPID.match(p[0].strip()): items.append((p[0].strip(), p[1].strip() if len(p) > 1 else p[0]))
+    return items
+
+def search_apps(q):
+    ensure_flathub()
+    items = parse_search(flat("search", "--columns=application,name,description", q).stdout)
+    if not items:
+        flat("update", "--appstream", "-y", "--noninteractive"); items = parse_search(flat("search", "--columns=application,name,description", q).stdout)
+    return items[:25]
 
 def autostart_items():
     items = {}
@@ -137,55 +290,68 @@ def set_autostart(n, enabled):
 
 class Win(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Axiom Tweaks"); self.set_default_size(520, 680); self.set_position(Gtk.WindowPosition.CENTER)
+        super().__init__(title="Axiom Tweaks"); self.set_default_size(540, 700); self.set_position(Gtk.WindowPosition.CENTER)
         self.set_icon_name("preferences-system")
-        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=14); self.add(main)
-        try: main.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/axiom/logo.svg", 48, 48)), False, False, 0)
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=14); self.add(main)
+        try: main.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/axiom/logo.svg", 44, 44)), False, False, 0)
         except Exception: pass
+        v = Gtk.Label(); v.set_markup(f"<small>Axiom OS {VERSION}" + (f" ({VARIANT})" if VARIANT != "standard" else "") + "</small>")
+        main.pack_start(v, False, False, 0)
         nb = Gtk.Notebook(); self.nb = nb; main.pack_start(nb, True, True, 0)
-        for title, builder in (("Général", self.page_general), ("Apparence", self.page_look), ("Avancé", self.page_adv),
-                               ("Diagnostic", self.page_diag), ("Logiciels", self.page_store)):
+        for title, builder in ((_("Général"), self.page_general), (_("Apparence"), self.page_look), (_("Avancé"), self.page_adv),
+                               (_("Diagnostic"), self.page_diag), (_("Benchmark"), self.page_bench), (_("Logiciels"), self.page_store)):
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12); builder(box)
             sc = Gtk.ScrolledWindow(); sc.add(box); nb.append_page(sc, Gtk.Label(label=title))
         self.refresh(); GLib.timeout_add_seconds(2, self.refresh)
 
+    # ----- aides -----
     def sect(self, box, txt):
-        l = Gtk.Label(xalign=0); l.set_markup(f"<b>{txt}</b>"); box.pack_start(l, False, False, 4)
+        l = Gtk.Label(xalign=0); l.set_markup(f"<b>{GLib.markup_escape_text(txt)}</b>"); box.pack_start(l, False, False, 4)
     def note(self, box, txt):
-        l = Gtk.Label(xalign=0, wrap=True); l.set_markup(f"<small>{txt}</small>"); box.pack_start(l, False, False, 0); return l
+        l = Gtk.Label(xalign=0, wrap=True); self.small(l, txt); box.pack_start(l, False, False, 0); return l
+    def small(self, label, txt): label.set_markup(f"<small>{GLib.markup_escape_text(txt)}</small>")
     def button(self, box, label, cb):
         b = Gtk.Button(label=label); b.connect("clicked", cb); box.pack_start(b, False, False, 0); return b
+    def switch_row(self, box, text, active, cb):
+        row = Gtk.Box(spacing=10); row.pack_start(Gtk.Label(label=text, xalign=0), True, True, 0)
+        sw = Gtk.Switch(); sw.set_active(active); sw.connect("notify::active", lambda s, _p: cb(s.get_active()))
+        row.pack_start(sw, False, False, 0); box.pack_start(row, False, False, 0); return sw
 
     # ---------- Général ----------
     def page_general(self, box):
-        self.sect(box, "Système"); self.info = Gtk.Label(xalign=0); box.pack_start(self.info, False, False, 0)
-        self.sect(box, "Profil d'énergie")
+        self.sect(box, _("Système")); self.info = Gtk.Label(xalign=0); box.pack_start(self.info, False, False, 0)
+        self.sect(box, _("Profil d'énergie"))
         cur = int(rd(PS + "max_perf_pct", "100")); noturbo = rd(PS + "no_turbo", "0") == "1"
         mode = "power-saver" if cur <= 60 or (noturbo and cur < 85) else ("balanced" if cur < 100 else "performance")
         self.loading = True; group = None
-        for key, label in (("power-saver", "Économie (60 %, sans turbo)"), ("balanced", "Équilibré (85 %)"), ("performance", "Performance (100 % + turbo)")):
+        for key, label in (("power-saver", _("Économie (60 %, sans turbo)")), ("balanced", _("Équilibré (85 %)")), ("performance", _("Performance (100 % + turbo)"))):
             r = Gtk.RadioButton.new_with_label_from_widget(group, label); group = r; r.set_active(key == mode)
             r.connect("toggled", self.on_power, key); box.pack_start(r, False, False, 0)
         self.loading = False
-        self.pmsg = self.note(box, "Valable jusqu'au prochain changement secteur/batterie.")
-        self.sect(box, "Affichage")
-        row = Gtk.Box(spacing=10); row.pack_start(Gtk.Label(label="Effets de fenêtres (compositeur)", xalign=0), True, True, 0)
-        sw = Gtk.Switch(); sw.set_active(xf("xfwm4", "/general/use_compositing") != "false")
-        sw.connect("notify::active", lambda s, _p: xf("xfwm4", "/general/use_compositing", "true" if s.get_active() else "false", "bool"))
-        row.pack_start(sw, False, False, 0); box.pack_start(row, False, False, 0)
-        self.note(box, "Désactivé = plus fluide sur ce processeur.")
-        self.sect(box, "Maintenance")
-        self.button(box, "Nettoyer le système (caches, journaux)", self.on_clean)
-        self.button(box, "Mettre à jour le système", lambda _b: subprocess.Popen(["xfce4-terminal", "-e",
-            "sh -c 'sudo apt update && sudo apt full-upgrade; echo; read -p \"Terminé, Entrée pour fermer\" x'"]))
+        self.pmsg = self.note(box, _("Valable jusqu'au prochain changement secteur/batterie."))
+        self.sect(box, _("Affichage"))
+        self.switch_row(box, _("Effets de fenêtres (compositeur)"), xf("xfwm4", "/general/use_compositing") != "false",
+                        lambda a: xf("xfwm4", "/general/use_compositing", "true" if a else "false", "bool"))
+        self.note(box, _("Désactivé = plus fluide sur ce processeur."))
+        self.sect(box, _("Maintenance"))
+        self.button(box, _("Nettoyer le système (caches, journaux)"), self.on_clean)
+        self.button(box, _("Mettre à jour le système"), lambda _b: subprocess.Popen(["xfce4-terminal", "-e",
+            "sh -c 'sudo apt update && sudo apt full-upgrade; echo; read -p \"OK, Enter\" x'"]))
         self.cmsg = self.note(box, "")
 
     # ---------- Apparence ----------
     def page_look(self, box):
-        self.sect(box, "Thème"); row = Gtk.Box(spacing=10); row.pack_start(Gtk.Label(label="Mode sombre", xalign=0), True, True, 0)
-        sw = Gtk.Switch(); sw.set_active(is_dark()); sw.connect("notify::active", lambda s, _p: set_dark(s.get_active()))
-        row.pack_start(sw, False, False, 0); box.pack_start(row, False, False, 0)
-        self.sect(box, "Fonds d'écran")
+        self.sect(box, _("Thème"))
+        self.switch_row(box, _("Mode sombre"), is_dark(), set_dark)
+        self.sect(box, _("Couleur d'accent"))
+        row = Gtk.Box(spacing=6)
+        for ident, col, label in ACCENTS:
+            b = Gtk.Button(); lab = Gtk.Label(); lab.set_markup(f'<span foreground="{col}" size="large">●</span> {GLib.markup_escape_text(_(label))}')
+            b.add(lab); b.connect("clicked", lambda _b, a=ident: set_accent(a)); row.pack_start(b, True, True, 0)
+        d = Gtk.Button(label=_("Par défaut")); d.connect("clicked", lambda _b: set_accent(None)); row.pack_start(d, True, True, 0)
+        box.pack_start(row, False, False, 0)
+        self.note(box, _("S'applique aux applications GTK ; certaines peuvent garder leur couleur d'origine."))
+        self.sect(box, _("Fonds d'écran"))
         fb = Gtk.FlowBox(max_children_per_line=2, selection_mode=Gtk.SelectionMode.NONE, row_spacing=8, column_spacing=8)
         for w in WALLS:
             try: pb = GdkPixbuf.Pixbuf.new_from_file_at_size(w, 200, 112)
@@ -195,103 +361,196 @@ class Win(Gtk.Window):
             v.pack_start(Gtk.Label(label=os.path.basename(w)[6:-4].capitalize()), False, False, 2); b.add(v)
             b.connect("clicked", lambda _b, p=w: apply_wall(p)); fb.add(b)
         box.pack_start(fb, False, False, 0)
-        self.sect(box, "Disposition du bureau")
+        self.sect(box, _("Disposition du bureau"))
         row = Gtk.Box(spacing=8)
-        for lab, m in (("Moderne (barre centrée en bas)", True), ("Classique", False)):
+        for lab, m in ((_("Moderne (barre centrée en bas)"), True), (_("Classique"), False)):
             b = Gtk.Button(label=lab); b.connect("clicked", lambda _b, mm=m: set_layout(mm)); row.pack_start(b, True, True, 0)
         box.pack_start(row, False, False, 0)
-        self.note(box, "Le panneau redémarre quelques secondes.")
+        self.note(box, _("Le panneau redémarre quelques secondes."))
+        self.sect(box, _("Sons"))
+        flag = f"{HOME}/.config/axiom/login-sound"
+        def login(a):
+            os.makedirs(os.path.dirname(flag), exist_ok=True)
+            if a: open(flag, "w").close(); subprocess.Popen(["paplay", "/usr/share/sounds/axiom/login.wav"])
+            elif os.path.exists(flag): os.remove(flag)
+        self.switch_row(box, _("Son de connexion"), os.path.exists(flag), login)
+        def events(a):
+            xf("xsettings", "/Net/EnableEventSounds", "true" if a else "false", "bool")
+            if a: xf("xsettings", "/Net/SoundThemeName", "axiom")
+        self.switch_row(box, _("Sons d'événements (notifications, batterie)"), xf("xsettings", "/Net/EnableEventSounds") == "true", events)
 
     # ---------- Avancé ----------
     def page_adv(self, box):
-        self.sect(box, "Mémoire (swappiness)")
+        self.sect(box, _("Mémoire (swappiness)"))
         self.sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 200, 10)
         self.sc.set_value(int(rd("/proc/sys/vm/swappiness", "150"))); box.pack_start(self.sc, False, False, 0)
-        self.note(box, "Avec zram (swap compressé en RAM), une valeur de 100 à 180 convient. Plus bas = privilégie la RAM.")
+        self.note(box, _("Avec zram (swap compressé en RAM), une valeur de 100 à 180 convient. Plus bas = privilégie la RAM."))
         self.smsg = Gtk.Label(xalign=0)
-        self.button(box, "Appliquer", lambda _b: self.smsg.set_markup("<small>Appliqué.</small>" if root("swappiness", str(int(self.sc.get_value()))) else "<small>Échec.</small>"))
+        self.button(box, _("Appliquer"), lambda _b: self.small(self.smsg, _("Appliqué.") if root("swappiness", str(int(self.sc.get_value()))) else _("Échec.")))
         box.pack_start(self.smsg, False, False, 0)
-        self.sect(box, "Compte utilisateur")
+        self.sect(box, _("Compte utilisateur"))
         grp = out(["id", "-nG"]).split()
-        self.note(box, "Vous êtes administrateur (groupe sudo)." if "sudo" in grp else "Attention : vous n'êtes pas dans le groupe sudo (droits d'administration limités).")
-        self.button(box, "Changer ma photo de profil…", self.on_photo)
-        self.button(box, "Changer mon nom affiché", lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "chfn"]))
-        self.button(box, "Changer mon mot de passe", lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "passwd"]))
-        self.button(box, "Ajouter un utilisateur", lambda _b: subprocess.Popen(["xfce4-terminal", "-e",
-            "sh -c 'read -p \"Nom du nouvel utilisateur : \" u; sudo adduser \"$u\"; read -p \"Terminé, Entrée pour fermer\" x'"]))
-        self.sect(box, "Programmes au démarrage")
+        self.note(box, _("Vous êtes administrateur (groupe sudo).") if "sudo" in grp else _("Attention : vous n'êtes pas dans le groupe sudo (droits d'administration limités)."))
+        self.button(box, _("Changer ma photo de profil…"), self.on_photo)
+        self.button(box, _("Changer mon nom affiché"), lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "chfn"]))
+        self.button(box, _("Changer mon mot de passe"), lambda _b: subprocess.Popen(["xfce4-terminal", "-e", "passwd"]))
+        self.button(box, _("Ajouter un utilisateur"), lambda _b: subprocess.Popen(["xfce4-terminal", "-e",
+            "sh -c 'read -p \"User: \" u; sudo adduser \"$u\"; read -p \"OK, Enter\" x'"]))
+        self.sect(box, _("Programmes au démarrage"))
         for n, (name, hidden) in autostart_items().items():
             c = Gtk.CheckButton(label=name); c.set_active(not hidden); c.connect("toggled", lambda w, nn=n: set_autostart(nn, w.get_active()))
             box.pack_start(c, False, False, 0)
 
-    # ---------- Diagnostic ----------
-    def page_diag(self, box):
-        self.tv = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD)
-        self.tv.get_buffer().set_text("Cliquez sur « Lancer le diagnostic ».")
-        row = Gtk.Box(spacing=8)
-        self.button(row, "Lancer le diagnostic", self.on_diag); self.button(row, "Copier le rapport", self.on_copy)
-        box.pack_start(row, False, False, 0); box.pack_start(self.tv, True, True, 0)
-
     def on_photo(self, _b):
-        d = Gtk.FileChooserDialog(title="Choisir une photo", parent=self, action=Gtk.FileChooserAction.OPEN)
-        d.add_buttons("Annuler", Gtk.ResponseType.CANCEL, "Choisir", Gtk.ResponseType.OK)
+        d = Gtk.FileChooserDialog(title=_("Choisir une photo"), parent=self, action=Gtk.FileChooserAction.OPEN)
+        d.add_buttons(_("Annuler"), Gtk.ResponseType.CANCEL, _("Choisir"), Gtk.ResponseType.OK)
         f = Gtk.FileFilter(); f.set_name("Images"); f.add_mime_type("image/png"); f.add_mime_type("image/jpeg"); d.add_filter(f)
         if d.run() == Gtk.ResponseType.OK:
             try: shutil.copy(d.get_filename(), os.path.expanduser("~/.face"))
             except Exception: pass
         d.destroy()
 
+    # ---------- Diagnostic ----------
+    def page_diag(self, box):
+        self.tv = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD)
+        self.tv.get_buffer().set_text(_("Cliquez sur « Lancer le diagnostic »."))
+        row = Gtk.Box(spacing=8)
+        self.button(row, _("Lancer le diagnostic"), self.on_diag); self.button(row, _("Copier le rapport"), self.on_copy)
+        box.pack_start(row, False, False, 0); box.pack_start(self.tv, True, True, 0)
     def on_diag(self, _b):
-        self.tv.get_buffer().set_text("Diagnostic en cours…")
+        self.tv.get_buffer().set_text(_("Diagnostic en cours…"))
         threading.Thread(target=lambda: GLib.idle_add(self.tv.get_buffer().set_text, diag()), daemon=True).start()
     def on_copy(self, _b):
         b = self.tv.get_buffer(); Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(b.get_text(b.get_start_iter(), b.get_end_iter(), False), -1)
 
+    # ---------- Benchmark ----------
+    def page_bench(self, box):
+        self.sect(box, _("Benchmark"))
+        self.note(box, _("Mesure le démarrage, la RAM, le processeur et le disque (environ 30 secondes). Lancez-le avant puis après un changement pour comparer. Pour une RAM représentative, lancez-le juste après le démarrage, sans application ouverte."))
+        self.blabel = Gtk.Entry(); self.blabel.set_placeholder_text(_("Nom de la mesure (ex. avant optimisation)")); box.pack_start(self.blabel, False, False, 0)
+        self.bbtn = self.button(box, _("Lancer le benchmark"), self.on_bench)
+        self.btv = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD); box.pack_start(self.btv, True, True, 0)
+        self.button(box, _("Effacer l'historique"), self.on_bench_clear)
+        self.btv.get_buffer().set_text(bench_text(load_history()))
+    def on_bench(self, _b):
+        self.bbtn.set_sensitive(False); self.btv.get_buffer().set_text(_("Mesure en cours… (ne touchez à rien, environ 30 secondes)"))
+        label = self.blabel.get_text().strip()
+        def work():
+            h = run_bench(label); GLib.idle_add(self.bench_done, h)
+        threading.Thread(target=work, daemon=True).start()
+    def bench_done(self, h):
+        self.btv.get_buffer().set_text(bench_text(h)); self.bbtn.set_sensitive(True); return False
+    def on_bench_clear(self, _b):
+        try: os.remove(BENCH_FILE)
+        except OSError: pass
+        self.btv.get_buffer().set_text(bench_text([]))
+
     # ---------- Logiciels (Flatpak) ----------
     def page_store(self, box):
-        self.sect(box, "Applications (Flatpak / Flathub)")
-        self.note(box, "Installées dans votre dossier personnel, à la demande. Compter plusieurs centaines de Mo par application. Elles peuvent n'apparaître dans le menu qu'après une reconnexion.")
-        self.stmsg = Gtk.Label(xalign=0); self.rows = {}
-        for name, app in APPS:
-            row = Gtk.Box(spacing=8); row.pack_start(Gtk.Label(label=name, xalign=0), True, True, 0)
-            b = Gtk.Button(label="…"); b.connect("clicked", lambda _b, a=app, n=name: self.toggle_app(a, n)); row.pack_start(b, False, False, 0)
-            box.pack_start(row, False, False, 0); self.rows[app] = b
-        box.pack_start(self.stmsg, False, False, 6)
-        if shutil.which("flatpak"): self.refresh_apps()
-        else: self.stmsg.set_markup("<small>Flatpak n'est pas installé.</small>")
+        self.sect(box, _("Applications (Flatpak / Flathub)"))
+        if not shutil.which("flatpak"):
+            self.fp = False; self.note(box, _("Flatpak n'est pas installé.")); return
+        self.fp = True; self.inst = {}; self.cur_items = []; self.btns = []
+        self.note(box, _("Installées dans votre dossier personnel, à la demande. Compter plusieurs centaines de Mo par application. Elles peuvent n'apparaître dans le menu qu'après une reconnexion."))
+        row = Gtk.Box(spacing=6); self.q = Gtk.SearchEntry(); self.q.set_placeholder_text(_("Rechercher sur Flathub…"))
+        self.q.connect("activate", self.on_search); row.pack_start(self.q, True, True, 0)
+        self.btns.append(self.button(row, _("Rechercher"), self.on_search)); box.pack_start(row, False, False, 0)
+        self.cat = Gtk.ComboBoxText()
+        for key, _items in CATS: self.cat.append_text(_(key))
+        self.cat.append_text(_(INSTALLED)); self.cat.set_active(0); self.cat.connect("changed", self.show_cat); box.pack_start(self.cat, False, False, 0)
+        row2 = Gtk.Box(spacing=6)
+        self.btns.append(self.button(row2, _("Rechercher les mises à jour"), self.on_check_updates))
+        self.btns.append(self.button(row2, _("Mettre à jour les applications"), self.on_do_updates)); box.pack_start(row2, False, False, 0)
+        self.stmsg = Gtk.Label(xalign=0, wrap=True); box.pack_start(self.stmsg, False, False, 0)
+        self.lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE); box.pack_start(self.lb, False, False, 0)
+        GLib.idle_add(self.show_cat)
 
-    def refresh_apps(self):
-        have = out(["flatpak", "--user", "list", "--app", "--columns=application"]).split()
-        for a, b in self.rows.items(): b.set_label("Désinstaller" if a in have else "Installer")
-    def toggle_app(self, app, name):
-        rem = self.rows[app].get_label() == "Désinstaller"
-        self.stmsg.set_markup(f"<small>{'Désinstallation' if rem else 'Installation'} de {name}… (patientez)</small>")
-        for b in self.rows.values(): b.set_sensitive(False)
+    def set_busy(self, busy):
+        self.lb.set_sensitive(not busy)
+        for b in self.btns: b.set_sensitive(not busy)
+    def bg(self, fn, done):
+        self.set_busy(True)
+        def run():
+            try: res = fn()
+            except Exception as e: res = e
+            GLib.idle_add(self._finish, done, res)
+        threading.Thread(target=run, daemon=True).start()
+    def _finish(self, done, res):
+        self.set_busy(False); done(res); return False
+
+    def render(self, items):
+        self.cur_items = items
+        for c in self.lb.get_children(): self.lb.remove(c)
+        if not items: self.small(self.stmsg, _("Aucun résultat."))
+        for app, name in items:
+            r = Gtk.ListBoxRow(); h = Gtk.Box(spacing=8, margin=4)
+            l = Gtk.Label(xalign=0); l.set_markup(f"<b>{GLib.markup_escape_text(name)}</b>\n<small>{GLib.markup_escape_text(app)}</small>")
+            b = Gtk.Button(label=_("Désinstaller") if app in self.inst else _("Installer")); b.connect("clicked", self.on_toggle, app, name)
+            h.pack_start(l, True, True, 0); h.pack_start(b, False, False, 0); r.add(h); self.lb.add(r)
+        self.lb.show_all()
+
+    def show_cat(self, *_a):
+        i = self.cat.get_active()
+        if i < 0: return False
+        def done(res):
+            if isinstance(res, Exception): self.small(self.stmsg, _("Échec (connexion internet ?).")); return
+            self.inst = res
+            items = list(res.items()) if i == len(CATS) else CATS[i][1]
+            self.small(self.stmsg, ""); self.render(items)
+        self.bg(installed_apps, done); return False
+
+    def on_search(self, *_a):
+        q = self.q.get_text().strip()
+        if not q: return
+        self.small(self.stmsg, _("Recherche en cours…"))
+        def done(res):
+            if isinstance(res, Exception): self.small(self.stmsg, _("Échec (connexion internet ?).")); return
+            self.inst, items = res; self.small(self.stmsg, ""); self.render(items)
+        self.bg(lambda: (installed_apps(), search_apps(q)), done)
+
+    def on_toggle(self, _b, app, name):
+        rem = app in self.inst
+        self.small(self.stmsg, (_("Désinstallation de {name}… (patientez)") if rem else _("Installation de {name}… (patientez)")).format(name=name))
         def work():
-            if rem: ok = subprocess.call(["flatpak", "--user", "uninstall", "-y", "--noninteractive", app]) == 0
+            if rem: ok = flat("uninstall", "-y", "--noninteractive", app, t=1800).returncode == 0
             else:
-                subprocess.call(["flatpak", "--user", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"])
-                ok = subprocess.call(["flatpak", "--user", "install", "-y", "--noninteractive", "flathub", app]) == 0
-            GLib.idle_add(self.done_app, name, ok)
-        threading.Thread(target=work, daemon=True).start()
-    def done_app(self, name, ok):
-        for b in self.rows.values(): b.set_sensitive(True)
-        self.refresh_apps(); self.stmsg.set_markup(f"<small>{name} : {'terminé' if ok else 'échec (connexion internet ?)'}.</small>")
+                ensure_flathub(); ok = flat("install", "-y", "--noninteractive", "flathub", app, t=3600).returncode == 0
+            return ok, installed_apps()
+        def done(res):
+            if isinstance(res, Exception): self.small(self.stmsg, _("Échec (connexion internet ?).")); return
+            ok, self.inst = res
+            self.small(self.stmsg, _("{name} : terminé.").format(name=name) if ok else _("{name} : échec (connexion internet ?).").format(name=name))
+            items = list(self.inst.items()) if self.cat.get_active() == len(CATS) else self.cur_items; self.render(items)
+        self.bg(work, done)
+
+    def on_check_updates(self, _b):
+        self.small(self.stmsg, _("Recherche des mises à jour…"))
+        def work():
+            ensure_flathub(); return [x for x in flat("remote-ls", "--updates", "--app", "--columns=application").stdout.split() if x]
+        def done(res):
+            if isinstance(res, Exception): self.small(self.stmsg, _("Échec (connexion internet ?).")); return
+            self.small(self.stmsg, _("{n} mise(s) à jour disponible(s).").format(n=len(res)) if res else _("Toutes vos applications sont à jour."))
+        self.bg(work, done)
+
+    def on_do_updates(self, _b):
+        self.small(self.stmsg, _("Mise à jour des applications… (patientez)"))
+        self.bg(lambda: flat("update", "-y", "--noninteractive", t=3600).returncode == 0,
+                lambda ok: self.small(self.stmsg, _("Applications à jour.") if ok is True else _("Échec (connexion internet ?).")))
 
     def refresh(self):
-        u, t = mem(); self.info.set_markup(f"RAM : {u} / {t} Mo\nzram : {zram()}\nCPU : {cpu()}\nBatterie : {battery()}"); return True
+        u, t = mem(); self.info.set_markup(f"RAM : {u} / {t} Mo\nzram : {zram()}\nCPU : {cpu()}\n" + _("Batterie") + f" : {battery()}"); return True
     def on_power(self, r, key):
         if self.loading or not r.get_active(): return
-        self.pmsg.set_markup("<small>Appliqué.</small>" if root(key) else "<small>Échec (authentification refusée ?)</small>")
+        self.small(self.pmsg, _("Appliqué.") if root(key) else _("Échec (authentification refusée ?)"))
     def on_clean(self, _b):
         before = shutil.disk_usage("/").free; cache = f"{HOME}/.cache"
         if os.path.isdir(cache):
             for n in os.listdir(cache): shutil.rmtree(os.path.join(cache, n), ignore_errors=True)
         ok = root("clean"); freed = max(0, shutil.disk_usage("/").free - before) // 1048576
-        self.cmsg.set_markup(f"<small>Terminé : environ {freed} Mo libérés." + ("" if ok else " (partie système ignorée)") + "</small>")
+        self.small(self.cmsg, _("Terminé : environ {n} Mo libérés.").format(n=freed) + ("" if ok else " " + _("(partie système ignorée)")))
 
 w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all()
-PAGES = {"general": 0, "look": 1, "advanced": 2, "diag": 3, "store": 4}
+PAGES = {"general": 0, "look": 1, "advanced": 2, "diag": 3, "bench": 4, "store": 5}
 if "--page" in sys.argv:
     try: w.nb.set_current_page(PAGES.get(sys.argv[sys.argv.index("--page") + 1], 0))
     except Exception: pass

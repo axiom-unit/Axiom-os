@@ -65,7 +65,10 @@ sed -i "s|@KERNEL@|$KERNEL|g; s|@INITRD@|$INITRD|g; s|@APPEND@|$APPEND|g" "$BIN/
 # --- syslinux (BIOS) ---
 if [ -d "$BIN/isolinux" ]; then
   cp "$ROOT/config/axiom-boot/splash.png" "$BIN/isolinux/splash.png"
-  [ -f "$BIN/isolinux/menu.cfg" ] && sed -i 's/^menu title .*/menu title Axiom OS 1.0/' "$BIN/isolinux/menu.cfg"
+  if [ -f "$BIN/isolinux/menu.cfg" ]; then
+    VER=$(cat "$ROOT/VERSION" 2>/dev/null || echo 2.0)
+    sed -i "s/^menu title .*/menu title Axiom OS $VER/" "$BIN/isolinux/menu.cfg"
+  fi
   cat > "$BIN/isolinux/live.cfg" <<LIVEEOF
 label axiom-live
 	menu label ^Axiom OS - Démarrer (recommandé)

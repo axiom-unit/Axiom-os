@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Axiom-Pink-Dark
+Comment=Axiom OS - accent pink
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Axiom-Pink-Dark
+MetacityTheme=Arc-Dark
+IconTheme=Papirus-Dark

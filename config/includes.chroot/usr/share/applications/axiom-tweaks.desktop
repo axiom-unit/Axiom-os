@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Axiom Tweaks
-Comment=Énergie, affichage et nettoyage
+Comment=Énergie, apparence, diagnostic, benchmark et logiciels
+Comment[en]=Power, appearance, diagnostics, benchmark and software
 Icon=preferences-system
 Exec=axiom-tweaks
 Categories=Settings;System;

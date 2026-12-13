@@ -1,0 +1,5 @@
+#!/bin/sh
+[ -e "$HOME/.config/axiom/login-sound" ] || exit 0
+sleep 3
+paplay /usr/share/sounds/axiom/login.wav 2>/dev/null
+exit 0

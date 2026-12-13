@@ -1,0 +1,7 @@
+[Sound Theme]
+Name=Axiom
+Comment=Sons discrets d'Axiom OS
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

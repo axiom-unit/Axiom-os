@@ -1,0 +1,12 @@
+@import url("file:///usr/share/themes/Arc/gtk-3.0/gtk.css");
+@define-color theme_selected_bg_color #FB923C;
+@define-color selected_bg_color #FB923C;
+@define-color theme_selected_fg_color #0B1020;
+@define-color selected_fg_color #0B1020;
+selection, *:selected, .view:selected, row:selected, iconview:selected { background-color: #FB923C; color: #0B1020; }
+button.suggested-action { background-image: none; background-color: #FB923C; color: #0B1020; }
+button.suggested-action:hover { background-color: shade(#FB923C, 1.1); }
+switch:checked { background-image: none; background-color: #FB923C; }
+check:checked, radio:checked { background-image: none; background-color: #FB923C; border-color: #FB923C; color: #0B1020; }
+progressbar progress, scale highlight, levelbar block.filled { background-image: none; background-color: #FB923C; border-color: #FB923C; }
+*:link, *:visited { color: #FB923C; }

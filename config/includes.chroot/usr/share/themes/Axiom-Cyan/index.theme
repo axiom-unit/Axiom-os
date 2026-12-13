@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Axiom-Cyan
+Comment=Axiom OS - accent cyan
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Axiom-Cyan
+MetacityTheme=Arc
+IconTheme=Papirus-Light

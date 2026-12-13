@@ -1,0 +1,6 @@
+flatpak
+xdg-desktop-portal-gtk
+bluez
+blueman
+fonts-noto-color-emoji
+atril
